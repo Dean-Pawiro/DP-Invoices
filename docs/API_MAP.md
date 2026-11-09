@@ -217,8 +217,9 @@ nullable `user_id` columns and no declared foreign keys.
 
 ## Migration notes
 
-1. Re-run the schema/data audit against the exact packaged database the user
-   wants to migrate; the dev database is only a baseline.
+1. The user confirmed `resources/invoices.db` as the authoritative migration
+   source. If a packaged database is later selected instead, repeat the audit
+   against that file before migrating.
 2. Preserve IDs, invoice item ordering, hashes, timestamps, status values, and
    numeric amounts unless the user approves an explicit normalization rule.
 3. Target decision: company details will be per-user. The inspected dev source
@@ -228,9 +229,12 @@ nullable `user_id` columns and no declared foreign keys.
    user-owned invoice/client operation, including preview, PDF, statistics,
    import/export, and deletion. Current endpoint behavior is not a security
    contract to preserve.
-5. Registration is currently open at the API level; there are no user roles or
-   admin field in the current schema. Decide account creation policy before
-   implementing admin-only functionality.
+5. The legacy API allows open registration and the source schema has no roles.
+   The selected target policy is admin-only user creation; Phase 3 must add an
+   admin role and restrict account creation accordingly.
+6. The selected legacy-account policy is to require a password change at first
+   login. Preserve the existing account and its data; set the reset requirement
+   during migration rather than deleting the account.
 
 ### Phase 2 migration tools
 
@@ -250,3 +254,6 @@ nullable `user_id` columns and no declared foreign keys.
   items.
 - `npm run test:migration` runs the offline tests for decimal, timestamp,
   escaping, company mapping, and item ordering behavior.
+- The generated dump has been imported into the local `dp_invoices` database.
+  The verifier passed for all five table counts, full user/client/company
+  comparisons, both amount sums, and ten invoice/item spot checks.
