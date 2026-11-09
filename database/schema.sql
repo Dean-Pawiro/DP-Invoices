@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS users (
   id BIGINT NOT NULL AUTO_INCREMENT,
   username VARCHAR(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
-  created_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP,
+  created_at DATETIME(3) NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (id),
   UNIQUE KEY uq_users_username (username)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -51,9 +51,9 @@ CREATE TABLE IF NOT EXISTS invoices (
   subtotal DECIMAL(12,2) NULL,
   notes TEXT NULL,
   advance_required TINYINT NOT NULL DEFAULT 1,
-  created_at DATETIME NULL,
-  paid_at DATETIME NULL,
-  advance_paid_at DATETIME NULL,
+  created_at DATETIME(3) NULL,
+  paid_at DATETIME(3) NULL,
+  advance_paid_at DATETIME(3) NULL,
   PRIMARY KEY (id),
   KEY idx_invoices_user_id (user_id),
   KEY idx_invoices_client_id (client_id),
