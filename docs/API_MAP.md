@@ -1,0 +1,230 @@
+# Existing API and SQLite Map
+
+Phase 0 baseline for replacing the Express/SQLite backend. This describes the
+current code in this checkout; preserve compatible behavior where intended,
+but do not carry forward the access-control gaps listed below.
+
+## Runtime and API URL behavior
+
+- The API is mounted at `/api` by `backend/index.js`.
+- The React Axios client in `frontend/src/api.js` uses
+  `window.location.origin` as its base URL. Most callers pass paths beginning
+  with `/api`.
+- Authentication calls in `App.js`, `Login.js`, and `Settings.js` use
+  root-relative `fetch('/api/...')`.
+- The invoices screen constructs preview links with
+  `http://localhost:5000/api` in development and `window.location.origin + '/api'`
+  otherwise. Its PDF download uses Axios.
+- The frontend development proxy points to `http://localhost:5000`.
+- Electron loads the React build with `file://` while starting the backend on
+  port 5000. The current root-relative `fetch` calls and Axios origin-based
+  configuration do not reliably target that backend from a `file://` page.
+- There is no backend CSV endpoint. Invoice and client CSV exports are
+  generated in the browser from the currently displayed/filtered rows.
+
+## Authentication terminology
+
+- **Session only:** the endpoint depends on an Express session, but does not
+  consistently enforce that one exists.
+- **Required:** the route explicitly checks for a logged-in session.
+- **No:** no session/authentication check is performed.
+
+The global Express session middleware uses the default in-memory store,
+`secure: false`, and the default secret `change-this-secret` if
+`SESSION_SECRET` is unset. `clients.js` applies a login-check middleware to all
+client endpoints. The invoices router's login middleware is commented out.
+
+## Endpoint contract
+
+All paths below are relative to `/api`. JSON object keys reflect the current
+JavaScript API; field names and casing are significant.
+
+### Health
+
+| Method and path | Request | Response | Auth |
+|---|---|---|---|
+| `GET /health` | None | `{ "status": "ok" }` | No |
+
+### Authentication
+
+| Method and path | Request | Response | Auth |
+|---|---|---|---|
+| `POST /auth/register` | JSON `{ username, password }` | `200` `{ success: true, userId }`; errors include `400` missing fields, `409` duplicate username | No; creates a session on success |
+| `POST /auth/login` | JSON `{ username, password }` | `200` `{ success: true, userId }`; `400` missing fields or `401` invalid credentials | No; creates a session on success |
+| `POST /auth/logout` | None | `{ success: true }` | No; destroys the current session if present |
+| `GET /auth/me` | None | `{ user: { id, username } }`; `401` `{ error }` when not logged in | Required |
+| `POST /auth/update` | JSON `{ username, password, newPassword? }`; `password` is the current password | `{ success: true }`; errors include `400`, `401`, `409`, and `500` with `{ error }` | Required |
+
+Registration exists as an API endpoint, but there is no registration screen in
+the current React app.
+
+### Clients
+
+The client router requires login for every route. List/detail responses use
+database columns: `id`, `user_id`, `company_name`, `contact_person`, `email`,
+`phone`, and `address`.
+
+| Method and path | Request | Response | Auth |
+|---|---|---|---|
+| `GET /clients` | None | Array of clients belonging to the current user, ordered by contact person | Required |
+| `GET /clients/:id` | None | Client object, or `{}` if not found/not owned | Required |
+| `POST /clients` | JSON `{ contact_person, email, phone, address, company_name? }` | `{ success: true, client_id }` | Required |
+| `PUT /clients/:id` | JSON `{ contact_person, email, phone, address, company_name? }` | `{ success: true }` | Required |
+| `DELETE /clients/:id` | None | `{ success: true }` | Required |
+
+### Invoices
+
+The invoices router has no active authentication middleware. Some handlers
+filter by `req.session.userId`; others do not. Responses and parameters below
+describe the current implementation.
+
+| Method and path | Request | Response | Auth / ownership behavior |
+|---|---|---|---|
+| `GET /invoices` | None | Array of invoice columns plus joined `company_name` and `contact_person` | No explicit login check; query filters by session `userId` |
+| `POST /invoices` | JSON `{ client_id, project?, status?, notes?, items?: [{ title, description, quantity, unit_price }], advance_required? }` | `{ success: true, invoice_number, invoice_id }` | No explicit login check; inserts session `userId` |
+| `GET /invoices/:id` | None | Invoice columns plus `items` array; `404` `{ error: "Invoice not found" }` | No explicit login check; query filters by session `userId` |
+| `PATCH /invoices/:id` | JSON with any of `status`, `paid_at`, `advance_paid_at`, `created_at`, `advance_required` | `{ success: true }`; `400` `{ error: "No fields to update" }` if empty | No login or owner filter |
+| `PUT /invoices/:id` | JSON `{ client_id, invoice_number, invoice_date, project?, status?, notes?, items?, created_at?, paid_at?, advance_paid_at?, advance_required? }` | `{ success: true, message: "Invoice updated successfully" }` | No login or owner filter |
+| `DELETE /invoices/:id` | None | `{ success: true, message: "Invoice deleted successfully" }` | No login or owner filter |
+| `GET /invoices/:id/preview` | None | HTML invoice document; errors use JSON `{ error }` (including `404`, `500`, and `504`) | No login or owner filter |
+| `GET /invoices/:id/pdf/:invoice` | None | PDF bytes; filename is based on `:invoice` and invoice status | No login or owner filter |
+| `GET /invoices/stats/overview` | None | `{ total_revenue, outstanding_amount, unpaid_count }` | No login or user filter; sums/counts across all invoices |
+
+Invoice creation generates a date-based `Invoice-YYMMDD` plus letter number.
+The backend calculates subtotals from line items. The preview treats an
+`Advance` invoice as half paid only when `advance_required` is true; `Paid` is
+fully paid. Dashboard statistics count all users' invoices and always treat
+`Advance` as half paid, regardless of `advance_required`.
+
+The preview includes company/client details, line items, payment totals, notes,
+bank information, status watermark, and browser print/PDF links. The PDF route
+uses Puppeteer/Chromium to render the preview.
+
+### Company and rates
+
+| Method and path | Request | Response | Auth |
+|---|---|---|---|
+| `GET /company` | None | Shared company row with `id`, `name`, `address`, `email`, `phone`, `bank_info_1`, `bank_info_2`, or `{}` | No |
+| `POST /company` | JSON `{ name, address, email, phone, bank_info_1, bank_info_2 }` | `{ success: true }` | No |
+| `GET /rates/cme` | None | `{ usd, eur, source, type, businessDate?, updatedTime? }`; upstream/parse failures return `502` `{ message }` | No |
+
+Company details are stored in the single row with `id = 1`, shared by all
+users. CME rates are fetched from the external CME site, with an HTML parsing
+fallback; the frontend caches the last result in local storage.
+
+### Database and backups
+
+| Method and path | Request | Response | Auth |
+|---|---|---|---|
+| `GET /database/export` | None | SQLite file download named `invoices-backup-YYYY-MM-DD.db`; `404`/`500` errors are JSON | No |
+| `GET /database/status` | None | `{ ok: true, path }` or `500` `{ ok: false, error, path }` | No |
+| `POST /database/import` | Multipart form field `database` containing a file | `{ success: true, message, backupPath }`; errors include `400`/`500` `{ error }` | No |
+| `POST /database/restart` | None | `{ success: true, message }` or `500` `{ error }` | No |
+| `GET /database/backups` | None | `{ backups: [filename, ...] }` | No |
+| `POST /database/backups/use` | JSON `{ filename }` | `{ success: true, message }`; errors include `400`/`404`/`500` `{ error }` | No |
+| `POST /database/backups/delete-all` | None | `{ success: true, deleted }` | No |
+
+Database import replaces the live SQLite file, after making a timestamped
+backup when the current database exists. Backup endpoints operate on local
+database files. They are currently not protected by authentication.
+
+## SQLite schema and current data baseline
+
+The inspected development database is `resources/invoices.db`, opened in
+read-only mode for this audit. The user confirmed this is the authoritative
+SQLite source for migration. Its observed table counts were:
+
+| Table | Rows |
+|---|---:|
+| `users` | 1 |
+| `clients` | 6 |
+| `company` | 1 |
+| `invoices` | 11 |
+| `invoice_items` | 13 |
+
+`PRAGMA foreign_key_check` reported no violations. `PRAGMA foreign_key_list`
+reported no declared foreign keys in any table. These counts describe the
+development database only; a packaged app uses
+`%USERPROFILE%/InvoiceApp/data/invoices.db` and must be audited separately
+before migration.
+
+Observed columns from `PRAGMA table_info`:
+
+| Table | Column | SQLite type | Not null | Default / key |
+|---|---|---|---|---|
+| `users` | `id` | INTEGER | No | Primary key, autoincrement |
+| `users` | `username` | TEXT | Yes | Unique |
+| `users` | `password_hash` | TEXT | Yes | — |
+| `users` | `created_at` | TEXT | No | `CURRENT_TIMESTAMP` |
+| `clients` | `id` | INTEGER | No | Primary key, autoincrement |
+| `clients` | `company_name` | TEXT | No | — |
+| `clients` | `contact_person` | TEXT | No | — |
+| `clients` | `email` | TEXT | No | — |
+| `clients` | `phone` | TEXT | No | — |
+| `clients` | `address` | TEXT | No | — |
+| `clients` | `user_id` | INTEGER | No | — |
+| `company` | `id` | INTEGER | No | Primary key |
+| `company` | `name` | TEXT | No | — |
+| `company` | `address` | TEXT | No | — |
+| `company` | `email` | TEXT | No | — |
+| `company` | `phone` | TEXT | No | — |
+| `company` | `bank_info_1` | TEXT | No | — |
+| `company` | `bank_info_2` | TEXT | No | — |
+| `invoices` | `id` | INTEGER | No | Primary key, autoincrement |
+| `invoices` | `invoice_number` | TEXT | No | — |
+| `invoices` | `client_id` | INTEGER | No | — |
+| `invoices` | `status` | TEXT | No | — |
+| `invoices` | `invoice_date` | TEXT | No | — |
+| `invoices` | `subtotal` | REAL | No | — |
+| `invoices` | `notes` | TEXT | No | — |
+| `invoices` | `project` | TEXT | No | — |
+| `invoices` | `created_at` | TEXT | No | — |
+| `invoices` | `advance_paid_at` | TEXT | No | — |
+| `invoices` | `paid_at` | TEXT | No | — |
+| `invoices` | `user_id` | INTEGER | No | — |
+| `invoices` | `advance_required` | INTEGER | No | `1` |
+| `invoice_items` | `id` | INTEGER | No | Primary key, autoincrement |
+| `invoice_items` | `invoice_id` | INTEGER | No | — |
+| `invoice_items` | `title` | TEXT | No | — |
+| `invoice_items` | `description` | TEXT | No | — |
+| `invoice_items` | `quantity` | INTEGER | No | — |
+| `invoice_items` | `unit_price` | REAL | No | — |
+| `invoice_items` | `total` | REAL | No | — |
+
+SQLite reports `notnull = 0` for all columns except `users.username` and
+`users.password_hash`; integer primary keys are reported as primary keys.
+Although the current source's initial `CREATE TABLE` for `clients` and
+`invoices` declares `user_id INTEGER NOT NULL`, this inspected database has
+nullable `user_id` columns and no declared foreign keys.
+
+### Schema history visible in `backend/db.js`
+
+- `clients.company_name` is added to older databases when missing.
+- `company.bank_info_1` and `company.bank_info_2` are added when missing.
+- `invoices.project`, `created_at`, `paid_at`, `advance_paid_at`, and
+  `advance_required` are added when missing.
+- The code creates tables at application startup rather than using a
+  versioned migration system.
+- The code inserts the default `master` account when the users table is empty.
+- No line-item position column exists. The item `id` can provide a migration
+  ordering, but current item queries do not explicitly use `ORDER BY`.
+- In the inspected dev database, all stored invoice/item amounts have at most
+  two decimal places; the observed range was 7.50 to 1,600.00. Verify this
+  again against the source before converting each amount to `DECIMAL(12,2)`.
+
+## Migration notes
+
+1. Re-run the schema/data audit against the exact packaged database the user
+   wants to migrate; the dev database is only a baseline.
+2. Preserve IDs, invoice item ordering, hashes, timestamps, status values, and
+   numeric amounts unless the user approves an explicit normalization rule.
+3. Target decision: company details will be per-user. The inspected dev source
+   has one user and one shared company row, so that row maps to that user's
+   company profile.
+4. The new API should require authentication and enforce ownership for every
+   user-owned invoice/client operation, including preview, PDF, statistics,
+   import/export, and deletion. Current endpoint behavior is not a security
+   contract to preserve.
+5. Registration is currently open at the API level; there are no user roles or
+   admin field in the current schema. Decide account creation policy before
+   implementing admin-only functionality.
