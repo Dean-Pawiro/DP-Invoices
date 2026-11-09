@@ -59,3 +59,7 @@ Desktop.ini
 # Misc
 uploads/
 resources/
+
+# SQL exports containing user data
+/database/data.sql
+/database/dp_invoices_full.sql

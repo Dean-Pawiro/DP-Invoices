@@ -7,7 +7,11 @@
     "build": "npm run build --prefix frontend",
     "start": "concurrently \"npm start --prefix backend\" \"npm start --prefix frontend\"",
     "build:react": "npm run build --prefix frontend",
+    "test:migration": "node --test tools/migration-utils.test.js",
     "postinstall": "npm install --prefix backend && npm install --prefix frontend"
+  },
+  "devDependencies": {
+    "mysql2": "^3.15.3"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

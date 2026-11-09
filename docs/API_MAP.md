@@ -211,6 +211,9 @@ nullable `user_id` columns and no declared foreign keys.
 - In the inspected dev database, all stored invoice/item amounts have at most
   two decimal places; the observed range was 7.50 to 1,600.00. Verify this
   again against the source before converting each amount to `DECIMAL(12,2)`.
+- The source declares `invoice_items.quantity` as `INTEGER`, but one inspected
+  row is stored as the real value `5.5`. The target uses `DECIMAL(12,4)` so
+  fractional quantities are preserved rather than truncated.
 
 ## Migration notes
 
@@ -228,3 +231,22 @@ nullable `user_id` columns and no declared foreign keys.
 5. Registration is currently open at the API level; there are no user roles or
    admin field in the current schema. Decide account creation policy before
    implementing admin-only functionality.
+
+### Phase 2 migration tools
+
+- `node tools/migrate-sqlite-to-mysql.js` reads the confirmed development
+  database and creates `database/dp_invoices_full.sql`. Use `--source`,
+  `--output`, or `--force` to override the defaults.
+- The dump contains user and customer records, including password hashes. It
+  is ignored by Git and must be imported into an empty MySQL/MariaDB database.
+- Text values, including empty strings, are preserved. Dates are converted to
+  MySQL date/time types; invoice-item order is assigned by ascending legacy
+  item ID. The legacy shared company row is copied for each user in the target
+  schema.
+- After importing, set `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE`,
+  `MYSQL_USER`, and `MYSQL_PASSWORD` as needed, then run
+  `node tools/verify-migration.js`. It checks row counts, full user/client/
+  company rows, amount sums, and up to ten random invoices with their ordered
+  items.
+- `npm run test:migration` runs the offline tests for decimal, timestamp,
+  escaping, company mapping, and item ordering behavior.
