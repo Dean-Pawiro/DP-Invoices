@@ -4,6 +4,7 @@ declare(strict_types=1);
 return [
     'database' => [
         'host' => getenv('DB_HOST') ?: 'localhost',
+        'port' => getenv('DB_PORT') ?: '3306',
         'name' => getenv('DB_NAME') ?: 'dp_invoices',
         'user' => getenv('DB_USER') ?: 'root',
         'password' => getenv('DB_PASSWORD') ?: '',

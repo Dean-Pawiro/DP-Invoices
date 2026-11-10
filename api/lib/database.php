@@ -10,8 +10,9 @@ function database(): PDO
 
     $config = $GLOBALS['app_config']['database'];
     $dsn = sprintf(
-        'mysql:host=%s;dbname=%s;charset=%s',
+        'mysql:host=%s;port=%d;dbname=%s;charset=%s',
         $config['host'],
+        (int)($config['port'] ?? 3306),
         $config['name'],
         $config['charset']
     );
