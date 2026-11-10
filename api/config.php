@@ -10,6 +10,7 @@ return [
         'password' => getenv('DB_PASSWORD') ?: '',
         'charset' => 'utf8mb4',
     ],
+    'backup_dir' => getenv('BACKUP_DIR') ?: dirname(__DIR__) . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'backups',
     'app_secret' => getenv('APP_SECRET') ?: 'replace-with-a-random-secret-of-at-least-32-characters',
     'debug' => filter_var(getenv('APP_DEBUG') ?: '0', FILTER_VALIDATE_BOOLEAN),
     'session_name' => 'dp_invoices_session',

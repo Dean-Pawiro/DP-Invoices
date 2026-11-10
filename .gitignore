@@ -66,3 +66,6 @@ resources/
 # SQL exports containing user data
 /database/data.sql
 /database/dp_invoices_full.sql
+
+# Database backups
+/storage/backups/

@@ -87,7 +87,7 @@ export default function Settings({ onLogout }) {
       const url = window.URL.createObjectURL(new Blob([response.data]));
       const link = document.createElement("a");
       link.href = url;
-      link.setAttribute("download", `invoices-backup-${new Date().toISOString().split("T")[0]}.db`);
+      link.setAttribute("download", `invoices-backup-${new Date().toISOString().split("T")[0]}.sql`);
       document.body.appendChild(link);
       link.click();
       link.parentNode?.removeChild(link);
@@ -107,8 +107,8 @@ export default function Settings({ onLogout }) {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (!file.name.endsWith(".db")) {
-      alert("Please select a valid .db file");
+    if (!file.name.endsWith(".sql")) {
+      alert("Please select a valid .sql file");
       return;
     }
 
@@ -410,7 +410,7 @@ export default function Settings({ onLogout }) {
               <label className="btn-import">
                 <input
                   type="file"
-                  accept=".db"
+                  accept=".sql"
                   onChange={handleImportDatabase}
                   disabled={importing}
                   style={{ display: "none" }}

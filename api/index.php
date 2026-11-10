@@ -11,6 +11,7 @@ require_once __DIR__ . '/lib/company.php';
 require_once __DIR__ . '/lib/invoices.php';
 require_once __DIR__ . '/lib/invoice_render.php';
 require_once __DIR__ . '/lib/rates.php';
+require_once __DIR__ . '/lib/database_admin.php';
 
 set_error_handler(static function (int $severity, string $message, string $file, int $line): bool {
     if (!(error_reporting() & $severity)) {
@@ -118,6 +119,26 @@ function dispatchApi(): never
             saveCompany((int)$user['id'], requestJson());
         }
         requireMethod('GET', 'POST', 'PUT');
+    }
+
+    if (str_starts_with($path, '/database/')) {
+        $routes = [
+            '/database/status' => ['GET', 'databaseStatus'],
+            '/database/restart' => ['POST', 'databaseRestart'],
+            '/database/export' => ['GET', 'exportDatabase'],
+            '/database/import' => ['POST', 'importDatabase'],
+            '/database/backups' => ['GET', 'listBackups'],
+            '/database/backups/delete-all' => ['POST', 'deleteAllBackups'],
+        ];
+        if (isset($routes[$path])) {
+            requireMethod($routes[$path][0]);
+            $routes[$path][1]();
+        }
+        if ($path === '/database/backups/use') {
+            requireMethod('POST');
+            useBackup(requestJson());
+        }
+        fail(404, 'API endpoint not found');
     }
 
     if ($path === '/rates/cme') {
