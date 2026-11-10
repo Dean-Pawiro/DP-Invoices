@@ -33,17 +33,24 @@ function buildInvoiceHtml(array $data, bool $forPdf): string
     $money = static fn(int $cents): string => '$' . number_format($cents / 100, 2, '.', ',');
 
     $css = 'body{margin:0;font-family:DejaVu Sans,Arial,sans-serif;font-size:12px;color:#263247}'
-        . 'h1{color:#1a2a52;font-size:26px;margin:0 0 16px}table{width:100%;border-collapse:collapse}'
-        . '.items{margin-top:24px}.items th{background:#1a2a52;color:#fff;text-align:left;padding:8px}'
-        . '.items td{padding:8px;border-bottom:1px solid #ddd;vertical-align:top}.items tr{page-break-inside:avoid}'
-        . '.right{text-align:right}.totals{width:45%;margin:14px 0 0 55%}.totals td{padding:4px 8px}'
-        . '.totals .final td{background:#1a2a52;color:#fff;font-weight:bold}.block{margin-top:14px}'
-        . '.thanks{text-align:center;margin-top:20px}.muted{color:#5a667a}'
-        . '.watermark{position:fixed;top:40%;left:0;width:100%;text-align:center;font-size:90px;'
-        . 'font-weight:bold;color:#000;opacity:.06}@page{margin:10mm 12mm}';
+        . 'h1{color:#1a2a52;font-size:30px;margin:0}table{width:100%;border-collapse:collapse}'
+        . '.due{text-align:right;color:#e8431a;font-weight:bold;font-size:16px;vertical-align:top}'
+        . '.company{margin-top:8px}.gray{color:#8a93a3}.navy{color:#1a2a52}'
+        . '.items{margin-top:18px}.items th{background:#1a2a52;color:#fff;text-align:left;padding:10px 18px}'
+        . '.items td{padding:9px 18px;border-bottom:1px solid #d9dce2;vertical-align:top}.items tr{page-break-inside:avoid}'
+        . '.items .sub{color:#8a93a3;font-size:11px;line-height:1.5}'
+        . '.right{text-align:right}.totals{width:48%;margin:12px 0 0 52%}'
+        . '.totals td{padding:6px 0;border-bottom:1px solid #d9dce2;font-size:13px}'
+        . '.totals .final td{font-weight:bold;color:#1a2a52;border-bottom:0}.totals .strong td{font-weight:bold}'
+        . '.rule{border-top:1px solid #d9dce2;margin-top:14px}.bank{margin-top:12px}.bank td{width:50%;vertical-align:top}'
+        . '.bank .title{font-weight:bold;color:#1a2a52}'
+        . '.block{margin-top:14px}.thanks{text-align:center;margin:16px 0 0;font-weight:bold;color:#9aa3b0}'
+        . '.note{margin-top:10px;padding:9px 18px;background:#fff7e3;border-left:4px solid #f5a623;'
+        . 'font-weight:bold;color:#4a5160}'
+        . '.watermark{position:fixed;top:0;left:0;width:100%;height:100%}main{position:relative;z-index:2}@page{margin:10mm 12mm}';
     if (!$forPdf) {
         $css .= 'body{padding:32px;background:#f0f2f5}main{max-width:820px;margin:auto;padding:40px;background:#fff;'
-            . 'border-radius:12px;font-size:14px}.watermark{z-index:0}'
+            . 'border-radius:12px;font-size:14px}.watermark{display:none}'
             . 'button{padding:10px 18px;margin-bottom:20px}@media print{body{padding:0;background:#fff}'
             . 'main{padding:0}button{display:none}}';
     }
@@ -52,35 +59,31 @@ function buildInvoiceHtml(array $data, bool $forPdf): string
         . '<meta name="viewport" content="width=device-width, initial-scale=1"><title>'
         . htmlEscape($invoice['invoice_number']) . ' - ' . htmlEscape($invoice['status'])
         . '</title><style>' . $css . '</style></head><body>';
-    $html .= '<div class="watermark">' . htmlEscape($status) . '</div><main>';
+    $html .= '<main>';
     if (!$forPdf) {
         $html .= '<button onclick="window.print()">Print</button>';
     }
-    $html .= '<h1>Invoice</h1><table><tr><td><strong>' . htmlEscape($company['name'] ?? '') . '</strong><br>'
-        . nl2br(htmlEscape($company['address'] ?? '')) . '<br>' . htmlEscape($company['email'] ?? '')
-        . '<br>' . htmlEscape($company['phone'] ?? '') . '</td><td class="right">Invoice Due<br><strong>'
-        . $money($amounts['total_cents']) . '</strong></td></tr></table>';
-    $html .= '<table class="block"><tr><td><strong>Bill To:</strong><br>'
+    $html .= '<table><tr><td><h1>Invoice</h1></td><td class="due">Invoice Due<br>'
+        . $money($amounts['total_cents']) . '</td></tr></table>';
+    $html .= '<div class="company"><strong class="navy">' . htmlEscape($company['name'] ?? '') . '</strong><br>'
+        . '<span class="gray">' . nl2br(htmlEscape($company['address'] ?? '')) . '</span></div>';
+    $html .= '<table class="block" style="margin-top:26px"><tr><td style="width:50%"><strong class="navy">Bill To:</strong><br>'
         . htmlEscape($invoice['company_name'] ?? '') . '<br>' . htmlEscape($invoice['contact_person'] ?? '')
-        . '</td><td class="right"><strong>Invoice #:</strong> ' . htmlEscape($invoice['invoice_number'])
-        . '<br><strong>Date:</strong> ' . htmlEscape($invoice['invoice_date'])
-        . '<br><strong>Status:</strong> ' . htmlEscape($invoice['status']);
-    if (($invoice['project'] ?? '') !== '') {
-        $html .= '<br><strong>Project:</strong> ' . htmlEscape($invoice['project']);
-    }
-    $html .= '</td></tr></table><table class="items"><thead><tr><th>Description</th><th class="right">Qty</th>'
+        . '</td><td><strong class="navy">Invoice #:</strong> ' . htmlEscape($invoice['invoice_number'])
+        . '<br><strong class="navy">Date:</strong> ' . htmlEscape($invoice['invoice_date'])
+        . '</td></tr></table><table class="items"><thead><tr><th>Description</th><th class="right">Qty</th>'
         . '<th class="right">Price</th><th class="right">Total</th></tr></thead><tbody>';
     foreach ($invoice['items'] as $item) {
-        $html .= '<tr><td><strong>' . htmlEscape($item['title']) . '</strong>';
+        $html .= '<tr><td>' . htmlEscape($item['title']);
         if (($item['description'] ?? '') !== '') {
-            $html .= '<br>' . nl2br(htmlEscape($item['description']));
+            $html .= '<div class="sub">' . nl2br(htmlEscape($item['description'])) . '</div>';
         }
         $html .= '</td><td class="right">' . htmlEscape(formatDisplayQuantity((string)$item['quantity']))
             . '</td><td class="right">$' . htmlEscape(number_format((float)$item['unit_price'], 2, '.', ','))
             . '</td><td class="right">$' . htmlEscape(number_format((float)$item['total'], 2, '.', ','))
             . '</td></tr>';
     }
-    $html .= '</tbody></table><table class="totals"><tr><td>Total</td><td class="right">'
+    $html .= '</tbody></table><table class="totals"><tr class="strong"><td>Total</td><td class="right">'
         . $money($amounts['total_cents']) . '</td></tr>';
     if ($advanceRequired) {
         $html .= '<tr><td>Deposit (50%)</td><td class="right">' . $money($amounts['deposit_cents']) . '</td></tr>';
@@ -91,16 +94,36 @@ function buildInvoiceHtml(array $data, bool $forPdf): string
     if (($invoice['notes'] ?? '') !== '') {
         $html .= '<div class="block"><strong>Notes</strong><br>' . nl2br(htmlEscape($invoice['notes'])) . '</div>';
     }
-    foreach (['bank_info_1', 'bank_info_2'] as $field) {
-        if (!empty($company[$field])) {
-            $html .= '<div class="block">' . nl2br(htmlEscape($company[$field])) . '</div>';
+    $banks = array_values(array_filter(
+        [$company['bank_info_1'] ?? '', $company['bank_info_2'] ?? ''],
+        static fn($value) => trim((string)$value) !== ''
+    ));
+    if ($banks) {
+        $html .= '<div class="rule"></div><table class="bank"><tr>';
+        foreach ($banks as $bank) {
+            $lines = preg_split('/\R/', trim((string)$bank));
+            $first = array_shift($lines);
+            $html .= '<td><span class="title">' . htmlEscape((string)$first) . '</span>'
+                . ($lines ? '<br>' . nl2br(htmlEscape(implode("\n", $lines))) : '') . '</td>';
         }
+        $html .= '</tr></table>';
     }
     $html .= '<p class="thanks">Thank you for your business!</p>';
     if ($advanceRequired) {
-        $html .= '<p class="muted">A 50% upfront deposit is required before project commencement.</p>';
+        $html .= '<div class="note">A 50% upfront deposit is required before project commencement.</div>';
     }
-    return $html . '</main></body></html>';
+    $html .= '</main>';
+    if ($forPdf) {
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="700" height="1000" viewBox="0 0 700 1000">'
+            . '<text x="350" y="560" font-family="DejaVu Sans" font-weight="bold" font-size="170" fill="#ebedf1" '
+            . 'text-anchor="middle" transform="rotate(-55 350 500)">' . htmlEscape($status) . '</text></svg>';
+        $html = str_replace(
+            '<main>',
+            '<img class="watermark" src="data:image/svg+xml;base64,' . base64_encode($svg) . '"><main>',
+            $html
+        );
+    }
+    return $html . '</body></html>';
 }
 
 function renderInvoicePreview(int $userId, int $invoiceId): never
