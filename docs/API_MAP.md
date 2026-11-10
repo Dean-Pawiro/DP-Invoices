@@ -309,3 +309,7 @@ service and a database imported using the current schema.
 
 - `GET /database/status`, `POST /database/restart`, `GET /database/export` (streams a pure-PHP .sql dump), `POST /database/import` (multipart field `database`, .sql, 25 MB max, also limited by PHP `upload_max_filesize`), `GET /database/backups`, `POST /database/backups/use` `{filename}`, `POST /database/backups/delete-all`.
 - Imports are validated before touching the DB (only DROP/CREATE/ALTER/INSERT/SET on the five app tables), a safety backup is saved to `storage/backups/` (override with `BACKUP_DIR`; protected by `.htaccess`), and any failure rolls back to it. DDL is not transactional in MySQL, so the safety backup is the rollback mechanism.
+
+## Frontend (Phase 6)
+
+React + Tailwind CSS (dark default, light toggle). Routing uses HashRouter, so URLs look like `/#/invoices`. After installing Tailwind, restart the dev server (`npm start --prefix frontend`).

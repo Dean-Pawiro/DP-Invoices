@@ -1,54 +1,83 @@
-import React, { useState, useEffect } from "react";
-import API from "../api";
-import "./Dashboard.css";
+import React, { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import API, { errorMessage } from "../api";
+import { EmptyState, Skeleton, StatusBadge, PageHeader, money } from "../components/ui";
 
-function Dashboard() {
-  const [stats, setStats] = useState({
-    total_revenue: 0,
-    outstanding_amount: 0,
-    unpaid_count: 0
-  });
-  const [rates, setRates] = useState(null);
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// Mirrors the API: Paid = full amount, Advance = half rounded up to the cent, Unpaid = nothing.
+function paidAmount(invoice) {
+  const cents = Math.round((Number(invoice.subtotal) || 0) * 100);
+  if (invoice.status === "Paid") return cents / 100;
+  if (invoice.status === "Advance") return Math.ceil(cents / 2) / 100;
+  return 0;
+}
+
+function monthlyRevenue(invoices) {
+  const now = new Date();
+  const months = [];
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push({ key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, label: MONTHS[d.getMonth()], total: 0 });
+  }
+  for (const invoice of invoices) {
+    const bucket = months.find((m) => m.key === String(invoice.invoice_date || "").slice(0, 7));
+    if (bucket) bucket.total += paidAmount(invoice);
+  }
+  return months;
+}
+
+function RevenueChart({ months }) {
+  const max = Math.max(...months.map((m) => m.total), 1);
+  const hasData = months.some((m) => m.total > 0);
+  if (!hasData) {
+    return <EmptyState title="No revenue yet" message="Paid and advance payments from the last 12 months will appear here." />;
+  }
+  return (
+    <div>
+      <div className="flex h-48 items-end gap-1.5 sm:gap-2" role="img" aria-label="Revenue per month for the last 12 months">
+        {months.map((m) => (
+          <div key={m.key} className="group relative flex h-full flex-1 flex-col justify-end">
+            <div
+              className="w-full rounded-t bg-brand-500 transition-colors group-hover:bg-brand-400"
+              style={{ height: `${Math.max((m.total / max) * 100, m.total > 0 ? 2 : 0)}%` }}
+              title={`${m.label}: ${money(m.total)}`}
+            />
+            <span className="pointer-events-none absolute -top-6 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-2 py-0.5 text-xs text-white group-hover:block dark:bg-slate-700">
+              {money(m.total)}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 flex gap-1.5 sm:gap-2" aria-hidden="true">
+        {months.map((m) => (
+          <span key={m.key} className="flex-1 text-center text-[10px] text-slate-500 dark:text-slate-400 sm:text-xs">
+            {m.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Kpi({ label, value, hint, loading }) {
+  return (
+    <div className="card p-5">
+      <div className="text-sm font-medium text-slate-500 dark:text-slate-400">{label}</div>
+      {loading ? <Skeleton className="mt-2 h-8 w-28" /> : <div className="mt-1 text-2xl font-bold tracking-tight">{value}</div>}
+      <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{hint}</div>
+    </div>
+  );
+}
+
+export default function Dashboard() {
+  const [stats, setStats] = useState(null);
+  const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [rates, setRates] = useState(null);
   const [ratesLoading, setRatesLoading] = useState(false);
-  const [error, setError] = useState(null);
-  const [ratesError, setRatesError] = useState(null);
-
-  useEffect(() => {
-    fetchStats();
-    const cachedRates = localStorage.getItem("cmeRatesCache");
-    if (cachedRates) {
-      try {
-        const parsedRates = JSON.parse(cachedRates);
-        if (parsedRates && parsedRates.usd && parsedRates.eur) {
-          setRates(parsedRates);
-          setRatesError(null);
-        }
-      } catch (err) {
-        console.warn("Failed to read cached CME rates:", err);
-      }
-    }
-    const hasFetchedRates = localStorage.getItem("cmeRatesFetched") === "true";
-    if (!hasFetchedRates) {
-      fetchRates().finally(() => {
-        localStorage.setItem("cmeRatesFetched", "true");
-      });
-    }
-  }, []);
-
-  const fetchStats = async () => {
-    try {
-      setLoading(true);
-      const response = await API.get("/api/invoices/stats/overview");
-      setStats(response.data);
-      setError(null);
-    } catch (err) {
-      console.error("Failed to fetch dashboard stats:", err);
-      setError("Failed to load dashboard data");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [ratesError, setRatesError] = useState("");
 
   const fetchRates = async () => {
     try {
@@ -56,83 +85,159 @@ function Dashboard() {
       const response = await API.get("/api/rates/cme");
       setRates(response.data);
       localStorage.setItem("cmeRatesCache", JSON.stringify(response.data));
-      setRatesError(null);
+      setRatesError("");
     } catch (err) {
-      console.error("Failed to fetch CME rates:", err);
-      setRatesError("Failed to load daily currency rate");
+      setRatesError(errorMessage(err, "Failed to load daily currency rate"));
     } finally {
       setRatesLoading(false);
     }
   };
 
+  useEffect(() => {
+    Promise.all([API.get("/api/invoices/stats/overview"), API.get("/api/invoices")])
+      .then(([statsRes, invoicesRes]) => {
+        setStats(statsRes.data);
+        setInvoices(invoicesRes.data);
+      })
+      .catch((err) => setError(errorMessage(err, "Failed to load dashboard data")))
+      .finally(() => setLoading(false));
+
+    try {
+      const cached = JSON.parse(localStorage.getItem("cmeRatesCache") || "null");
+      if (cached?.usd && cached?.eur) setRates(cached);
+    } catch {
+      localStorage.removeItem("cmeRatesCache");
+    }
+    if (localStorage.getItem("cmeRatesFetched") !== "true") {
+      fetchRates().finally(() => localStorage.setItem("cmeRatesFetched", "true"));
+    }
+  }, []);
+
+  const months = useMemo(() => monthlyRevenue(invoices), [invoices]);
+  const advanceCount = invoices.filter((i) => i.status === "Advance").length;
+  const unpaidOnly = invoices.filter((i) => i.status === "Unpaid").length;
+  const recent = useMemo(
+    () =>
+      [...invoices]
+        .sort((a, b) => String(b.invoice_date).localeCompare(String(a.invoice_date)) || b.id - a.id)
+        .slice(0, 5),
+    [invoices]
+  );
+
   return (
-    <div className="dashboard">
-      <h2>Dashboard</h2>
-      <p className="welcome-text">Welcome! Here's an overview of your invoicing activity.</p>
+    <div>
+      <PageHeader title="Dashboard" subtitle="An overview of your invoicing activity.">
+        <Link to="/invoice/create" className="btn-primary">
+          + New invoice
+        </Link>
+      </PageHeader>
 
-      {error && <div className="error-message">{error}</div>}
-
-      <div className="stats-grid">
-        <div className="stat-card">
-          <div className="stat-label">Total Revenue</div>
-          <div className="stat-value">
-            {loading ? "..." : `$${stats.total_revenue.toFixed(2)}`}
-          </div>
-          <div className="stat-description">All-time paid invoices</div>
+      {error && (
+        <div role="alert" className="mb-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200">
+          {error}
         </div>
+      )}
 
-        <div className="stat-card">
-          <div className="stat-label">Outstanding</div>
-          <div className="stat-value">
-            {loading ? "..." : `$${stats.outstanding_amount.toFixed(2)}`}
-          </div>
-          <div className="stat-description">Amount awaiting payment</div>
-        </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi label="Total revenue" value={money(stats?.total_revenue)} hint="Payments received" loading={loading} />
+        <Kpi label="Outstanding" value={money(stats?.outstanding_amount)} hint="Awaiting payment" loading={loading} />
+        <Kpi label="Unpaid invoices" value={unpaidOnly} hint="Nothing paid yet" loading={loading} />
+        <Kpi label="Advance invoices" value={advanceCount} hint="50% deposit received" loading={loading} />
+      </div>
 
-        <div className="stat-card">
-          <div className="stat-label">Unpaid Invoices</div>
-          <div className="stat-value">
-            {loading ? "..." : stats.unpaid_count}
-          </div>
-          <div className="stat-description">Invoices pending payment</div>
-        </div>
+      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        <section className="card p-5 lg:col-span-2" aria-labelledby="rev-title">
+          <h2 id="rev-title" className="mb-4 font-semibold">
+            Revenue over time
+          </h2>
+          {loading ? <Skeleton className="h-48 w-full" /> : <RevenueChart months={months} />}
+        </section>
 
-        <div className="stat-card currency-card">
-          <div className="currency-header">
-            <div className="stat-label">Daily Currency Rate (CME)</div>
-            <button
-              type="button"
-              className="currency-refresh"
-              onClick={fetchRates}
-              disabled={ratesLoading}
-            >
+        <section className="card p-5" aria-labelledby="fx-title">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 id="fx-title" className="font-semibold">
+              Daily rate (CME)
+            </h2>
+            <button type="button" className="btn-secondary px-3 py-1 text-xs" onClick={fetchRates} disabled={ratesLoading}>
               {ratesLoading ? "Refreshing..." : "Refresh"}
             </button>
           </div>
           {ratesError ? (
-            <div className="currency-error">{ratesError}</div>
+            <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+              {ratesError}
+            </p>
           ) : !rates && !ratesLoading ? (
-            <div className="currency-empty">Press Refresh to load rates.</div>
+            <p className="text-sm text-slate-500 dark:text-slate-400">Press Refresh to load rates.</p>
           ) : (
-            <div className="currency-rates">
-              <div className="currency-row">
-                <span className="currency-code">USD</span>
-                <span className="currency-value">
-                  {ratesLoading || !rates ? "..." : `${rates.usd} SRD`}
-                </span>
-              </div>
-              <div className="currency-row">
-                <span className="currency-code">EUR</span>
-                <span className="currency-value">
-                  {ratesLoading || !rates ? "..." : `${rates.eur} SRD`}
-                </span>
-              </div>
-            </div>
+            <dl className="space-y-3">
+              {[
+                ["USD", rates?.usd],
+                ["EUR", rates?.eur],
+              ].map(([code, value]) => (
+                <div key={code} className="flex items-center justify-between rounded-lg bg-slate-50 px-4 py-3 dark:bg-slate-800">
+                  <dt className="font-semibold">{code}</dt>
+                  <dd className="text-sm tabular-nums">{ratesLoading || !rates ? "..." : `${value} SRD`}</dd>
+                </div>
+              ))}
+            </dl>
           )}
-        </div>
+        </section>
       </div>
+
+      <section className="card mt-6" aria-labelledby="recent-title">
+        <div className="flex items-center justify-between px-5 pt-5">
+          <h2 id="recent-title" className="font-semibold">
+            Recent invoices
+          </h2>
+          <Link to="/invoices" className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">
+            View all
+          </Link>
+        </div>
+        {loading ? (
+          <div className="space-y-2 p-5">
+            {[0, 1, 2].map((n) => (
+              <Skeleton key={n} className="h-10 w-full" />
+            ))}
+          </div>
+        ) : recent.length === 0 ? (
+          <EmptyState title="No invoices yet" message="Create your first invoice to see it here.">
+            <Link to="/invoice/create" className="btn-primary">
+              Create invoice
+            </Link>
+          </EmptyState>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="mt-2 w-full">
+              <thead>
+                <tr>
+                  <th className="th">Invoice</th>
+                  <th className="th">Client</th>
+                  <th className="th hidden sm:table-cell">Date</th>
+                  <th className="th">Status</th>
+                  <th className="th text-right">Total</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {recent.map((inv) => (
+                  <tr key={inv.id}>
+                    <td className="td font-medium">
+                      <Link to={`/InvoiceEdit/${inv.id}`} className="hover:underline">
+                        {inv.invoice_number || `#${inv.id}`}
+                      </Link>
+                    </td>
+                    <td className="td">{inv.contact_person || "—"}</td>
+                    <td className="td hidden sm:table-cell">{inv.invoice_date}</td>
+                    <td className="td">
+                      <StatusBadge status={inv.status} />
+                    </td>
+                    <td className="td text-right tabular-nums">{money(inv.subtotal)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }
-
-export default Dashboard;

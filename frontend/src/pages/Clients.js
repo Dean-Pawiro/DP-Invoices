@@ -1,103 +1,106 @@
-import React, { useState, useEffect } from "react";
-import API from "../api";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import API, { errorMessage } from "../api";
+import { useToast } from "../components/Toast";
+import { ConfirmDialog, EmptyState, Field, Icon, Modal, PageHeader, Skeleton } from "../components/ui";
 
-function Clients() {
+const EMPTY = { contact_person: "", company_name: "", email: "", phone: "", address: "" };
+
+const escapeCsvValue = (value) => {
+  if (value === null || value === undefined) return "";
+  const text = String(value);
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+};
+
+export default function Clients() {
+  const { notify } = useToast();
   const [clients, setClients] = useState([]);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [newClient, setNewClient] = useState({
-    contact_person: "",
-    email: "",
-    phone: "",
-    address: "",
-  });
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [form, setForm] = useState(null);
+  const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const fetchClients = useCallback(() => {
+    return API.get("/api/clients")
+      .then((res) => setClients(res.data))
+      .catch((err) => notify(errorMessage(err, "Failed to load clients"), "error"))
+      .finally(() => setLoading(false));
+  }, [notify]);
 
   useEffect(() => {
     fetchClients();
-  }, []);
+  }, [fetchClients]);
 
-  const fetchClients = () => {
-    API.get("/api/clients").then(res => setClients(res.data));
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return clients;
+    return clients.filter((c) =>
+      [c.contact_person, c.company_name, c.email, c.phone].some((v) => (v || "").toLowerCase().includes(term))
+    );
+  }, [clients, search]);
+
+  const openForm = (client) => {
+    setFormError("");
+    setForm(client ? { ...EMPTY, ...client } : { ...EMPTY });
   };
 
-  const handleChange = (e) => {
-    setNewClient({ ...newClient, [e.target.name]: e.target.value });
-  };
+  const closeForm = () => !saving && setForm(null);
 
-  const handleAdd = () => {
-    API.post("/api/clients", newClient).then(res => {
-      alert("Client added");
-      setNewClient({ contact_person: "", email: "", phone: "", address: "" });
-      fetchClients();
-    });
-  };
+  const setField = (name) => (event) => setForm((current) => ({ ...current, [name]: event.target.value }));
 
-  const handleDelete = (id) => {
-    if (window.confirm("Are you sure you want to delete this client?")) {
-      API.delete(`/api/clients/${id}`)
-      .then(res => {
-        alert("Client deleted");
-        fetchClients();
-      })
-      .catch((err) => {
-        console.error(err);
-        const msg = err?.response?.data?.error || err?.message || "Failed to delete client";
-        alert(msg);
-      });
+  const handleSave = async (event) => {
+    event.preventDefault();
+    if (!form.contact_person.trim()) {
+      setFormError("Contact person is required");
+      return;
+    }
+    try {
+      setSaving(true);
+      const payload = {
+        contact_person: form.contact_person,
+        company_name: form.company_name || "",
+        email: form.email || "",
+        phone: form.phone || "",
+        address: form.address || "",
+      };
+      if (form.id) {
+        await API.put(`/api/clients/${form.id}`, payload);
+        notify("Client updated");
+      } else {
+        await API.post("/api/clients", payload);
+        notify("Client added");
+      }
+      setForm(null);
+      await fetchClients();
+    } catch (err) {
+      setFormError(errorMessage(err, "Failed to save client"));
+    } finally {
+      setSaving(false);
     }
   };
 
-  const [editClient, setEditClient] = useState(null);
-  const [isEditing, setIsEditing] = useState(false);
-
-  const handleEdit = (client) => {
-    setEditClient(client);
-    setIsEditing(true);
-  };
-
-  const handleUpdate = () => {
-    API.put(`/api/clients/${editClient.id}`, editClient).then(res => {
-      alert("Client updated");
-      setEditClient(null);
-      setIsEditing(false);
-      fetchClients();
-    });
-  };
-
-  // Filter clients based on search term (3+ characters)
-  const filteredClients = searchTerm.length >= 3 
-    ? clients.filter((client) => {
-        const searchLower = searchTerm.toLowerCase();
-        return (
-          (client.contact_person || "").toLowerCase().includes(searchLower) ||
-          (client.email || "").toLowerCase().includes(searchLower)
-        );
-      })
-    : clients;
-
-  const escapeCsvValue = (value) => {
-    if (value === null || value === undefined) return "";
-    const stringValue = String(value);
-    if (/[",\n\r]/.test(stringValue)) {
-      return `"${stringValue.replace(/"/g, '""')}"`;
+  const confirmDelete = async () => {
+    try {
+      setDeleting(true);
+      await API.delete(`/api/clients/${pendingDelete.id}`);
+      notify("Client deleted");
+      setPendingDelete(null);
+      await fetchClients();
+    } catch (err) {
+      notify(errorMessage(err, "Failed to delete client"), "error");
+      setPendingDelete(null);
+    } finally {
+      setDeleting(false);
     }
-    return stringValue;
   };
 
   const handleExportCsv = () => {
-    const headers = ["Contact Person", "Email", "Phone", "Address"];
-    const rows = filteredClients.map((client) => [
-      client.contact_person || "",
-      client.email || "",
-      client.phone || "",
-      client.address || "",
-    ]);
-
-    const csv = [headers, ...rows]
-      .map((row) => row.map(escapeCsvValue).join(","))
-      .join("\r\n");
-
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
+    const headers = ["Contact Person", "Company Name", "Email", "Phone", "Address"];
+    const rows = filtered.map((c) => [c.contact_person, c.company_name, c.email, c.phone, c.address]);
+    const csv = [headers, ...rows].map((row) => row.map(escapeCsvValue).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
     const link = document.createElement("a");
     link.href = url;
     link.download = `clients-${new Date().toISOString().split("T")[0]}.csv`;
@@ -108,88 +111,132 @@ function Clients() {
   };
 
   return (
-    <div style={{ padding: 20 }}>
-      <h2>Clients</h2>
-      <div className="client-form">
-        <input name="contact_person" placeholder="Contact Person" value={newClient.contact_person} onChange={handleChange} />
-        <input name="email" placeholder="Email" value={newClient.email} onChange={handleChange} />
-        <input name="phone" placeholder="Phone" value={newClient.phone} onChange={handleChange} />
-        <input name="address" placeholder="Address" value={newClient.address} onChange={handleChange} />
-        <button onClick={handleAdd}>Add Client</button>
-      </div>
-
-      {isEditing && (
-      <div className="popup-overlay">
-        <div className="edit-popup">
-          <h3>Edit Client</h3>
-          <div className="client-edit-form">
-            <input name="contact_person" placeholder="Contact Person" value={editClient.contact_person} onChange={(e) => setEditClient({ ...editClient, contact_person: e.target.value })} />
-            <input name="email" placeholder="Email" value={editClient.email} onChange={(e) => setEditClient({ ...editClient, email: e.target.value })} />
-            <input name="phone" placeholder="Phone" value={editClient.phone} onChange={(e) => setEditClient({ ...editClient, phone: e.target.value })} />
-            <input name="address" placeholder="Address" value={editClient.address} onChange={(e) => setEditClient({ ...editClient, address: e.target.value })} />
-
-            <button onClick={handleUpdate}>Update Client</button>
-            <button onClick={() => setIsEditing(false)}>Cancel</button>
-          </div>
-        </div>
-      </div>
-    )}
-
-
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <h3 style={{ margin: 0 }}>Existing Clients</h3>
-        <button onClick={handleExportCsv} style={{ padding: "8px 14px" }}>
+    <div>
+      <PageHeader title="Clients" subtitle={`${clients.length} total`}>
+        <button type="button" className="btn-secondary" onClick={handleExportCsv} disabled={filtered.length === 0}>
           Export CSV
         </button>
-      </div>
-      <div style={{ marginBottom: 15 }}>
+        <button type="button" className="btn-primary" onClick={() => openForm(null)}>
+          + Add client
+        </button>
+      </PageHeader>
+
+      <div className="card mb-4 p-4">
+        <label className="label" htmlFor="client-search">
+          Search
+        </label>
         <input
-          type="text"
-          placeholder="Search (Contact, Email)... (min 3 letters)"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          style={{
-            padding: "8px 12px",
-            width: "300px",
-            fontSize: "14px",
-            border: "1px solid #ccc",
-            borderRadius: "4px",
-            marginRight: "15px"
-          }}
+          id="client-search"
+          type="search"
+          className="field sm:max-w-sm"
+          placeholder="Name, company, email, phone"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
         />
-        {searchTerm.length > 0 && searchTerm.length < 3 && (
-          <span style={{ color: "#999", fontSize: "12px" }}>
-            Type at least {3 - searchTerm.length} more character(s)
-          </span>
+      </div>
+
+      <div className="card overflow-hidden">
+        {loading ? (
+          <div className="space-y-2 p-5">
+            {[0, 1, 2, 3].map((n) => (
+              <Skeleton key={n} className="h-10 w-full" />
+            ))}
+          </div>
+        ) : clients.length === 0 ? (
+          <EmptyState title="No clients yet" message="Add a client so you can invoice them.">
+            <button type="button" className="btn-primary" onClick={() => openForm(null)}>
+              Add client
+            </button>
+          </EmptyState>
+        ) : filtered.length === 0 ? (
+          <EmptyState title="No matching clients" message="Try a different search." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="border-b border-slate-200 dark:border-slate-800">
+                <tr>
+                  <th scope="col" className="th">Contact</th>
+                  <th scope="col" className="th hidden md:table-cell">Company</th>
+                  <th scope="col" className="th">Email</th>
+                  <th scope="col" className="th hidden lg:table-cell">Phone</th>
+                  <th scope="col" className="th hidden lg:table-cell">Address</th>
+                  <th scope="col" className="th text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {filtered.map((c) => (
+                  <tr key={c.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                    <td className="td font-medium">{c.contact_person}</td>
+                    <td className="td hidden md:table-cell">{c.company_name || "—"}</td>
+                    <td className="td">{c.email || "—"}</td>
+                    <td className="td hidden lg:table-cell">{c.phone || "—"}</td>
+                    <td className="td hidden max-w-[14rem] truncate lg:table-cell">{c.address || "—"}</td>
+                    <td className="td">
+                      <div className="flex justify-end gap-1">
+                        <button type="button" className="btn-ghost" title="Edit client" aria-label={`Edit ${c.contact_person}`} onClick={() => openForm(c)}>
+                          {Icon.edit}
+                        </button>
+                        <button type="button" className="btn-ghost text-red-600 dark:text-red-400" title="Delete client" aria-label={`Delete ${c.contact_person}`} onClick={() => setPendingDelete(c)}>
+                          {Icon.trash}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
-      <table className="client-table">
-        <thead>
-          <tr>
-            <th>Contact Person</th>
-            <th>Email</th>
-            <th>Phone</th>
-            <th>Address</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {filteredClients.map((client) => (
-            <tr key={client.id}>
-              <td>{client.contact_person}</td>
-              <td>{client.email}</td>
-              <td>{client.phone}</td>
-              <td>{client.address}</td>
-              <td>
-                <button className="delete-button action" title="Delete client" onClick={() => handleDelete(client.id)}><img src="./bin.png" alt="Delete" /></button>
-                <button className="action" title="Edit client" style={{ marginLeft: 10 }} onClick={() => handleEdit(client)}><img src="./edit.png" alt="Edit" /></button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+
+      <Modal
+        open={Boolean(form)}
+        title={form?.id ? "Edit client" : "Add client"}
+        onClose={closeForm}
+        footer={
+          <>
+            <button type="button" className="btn-secondary" onClick={closeForm} disabled={saving}>
+              Cancel
+            </button>
+            <button type="submit" form="client-form" className="btn-primary" disabled={saving}>
+              {saving ? "Saving..." : form?.id ? "Update client" : "Add client"}
+            </button>
+          </>
+        }
+      >
+        {form && (
+          <form id="client-form" onSubmit={handleSave} className="space-y-4" noValidate>
+            <Field label="Contact person *" htmlFor="cl-contact" error={formError}>
+              <input id="cl-contact" className={`field ${formError ? "field-error" : ""}`} value={form.contact_person} onChange={setField("contact_person")} required />
+            </Field>
+            <Field label="Company name" htmlFor="cl-company">
+              <input id="cl-company" className="field" value={form.company_name || ""} onChange={setField("company_name")} />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Email" htmlFor="cl-email">
+                <input id="cl-email" type="email" className="field" value={form.email || ""} onChange={setField("email")} />
+              </Field>
+              <Field label="Phone" htmlFor="cl-phone">
+                <input id="cl-phone" className="field" value={form.phone || ""} onChange={setField("phone")} />
+              </Field>
+            </div>
+            <Field label="Address" htmlFor="cl-address">
+              <textarea id="cl-address" className="field" rows={2} value={form.address || ""} onChange={setField("address")} />
+            </Field>
+          </form>
+        )}
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Delete client?"
+        message={`${pendingDelete?.contact_person || "This client"} will be permanently deleted. Clients with invoices cannot be deleted.`}
+        confirmLabel="Delete"
+        danger
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => !deleting && setPendingDelete(null)}
+      />
     </div>
   );
 }
-
-export default Clients;

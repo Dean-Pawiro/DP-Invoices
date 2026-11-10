@@ -1,54 +1,57 @@
-import React, { useState } from 'react';
-import './Login.css';
+import React, { useState } from "react";
+import API, { errorMessage } from "../api";
+import AuthShell from "../components/AuthShell";
+import { Alert, Field } from "../components/ui";
 
-function Login({ onLogin }) {
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+export default function Login({ onLogin }) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setError("");
     try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ username, password })
-      });
-      const data = await res.json();
-      if (res.ok) {
-        onLogin(data.userId);
-      } else {
-        setError(data.error || 'Login failed');
-      }
+      setBusy(true);
+      await API.post("/api/auth/login", { username, password });
+      onLogin();
     } catch (err) {
-      setError('Network error');
+      setError(err.response ? errorMessage(err, "Login failed") : "Network error");
+      setBusy(false);
     }
   };
 
   return (
-    <div className="login-container">
-      <form className="login-form" onSubmit={handleSubmit}>
-        <h2>Login</h2>
-        {error && <div className="error">{error}</div>}
-        <input
-          type="text"
-          placeholder="Username"
-          value={username}
-          onChange={e => setUsername(e.target.value)}
-          autoFocus
-        />
-        <input
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={e => setPassword(e.target.value)}
-        />
-        <button type="submit">Login</button>
+    <AuthShell title="Welcome back" subtitle="Sign in to DP Invoices">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {error && <Alert>{error}</Alert>}
+        <Field label="Username" htmlFor="username">
+          <input
+            id="username"
+            className="field"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            autoComplete="username"
+            autoFocus
+            required
+          />
+        </Field>
+        <Field label="Password" htmlFor="password">
+          <input
+            id="password"
+            type="password"
+            className="field"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            required
+          />
+        </Field>
+        <button type="submit" className="btn-primary w-full" disabled={busy}>
+          {busy ? "Signing in..." : "Sign in"}
+        </button>
       </form>
-    </div>
+    </AuthShell>
   );
 }
-
-export default Login;

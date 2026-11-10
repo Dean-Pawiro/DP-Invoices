@@ -1,503 +1,361 @@
-import React, { useEffect, useState, useCallback } from "react";
-import API from "../api";
-import "./Settings.css";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import API, { errorMessage } from "../api";
+import { useToast } from "../components/Toast";
+import { Alert, ConfirmDialog, Field, PageHeader } from "../components/ui";
+import { useTheme } from "../theme";
 
-export default function Settings({ onLogout }) {
-  const [activeTab, setActiveTab] = useState("data");
-  const [exporting, setExporting] = useState(false);
-  const [importing, setImporting] = useState(false);
-  const [restarting, setRestarting] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
-  const [backups, setBackups] = useState([]);
-  const [selectedBackup, setSelectedBackup] = useState("");
-  const [loadingBackups, setLoadingBackups] = useState(false);
-  const [deletingBackups, setDeletingBackups] = useState(false);
-  const [restoringBackup, setRestoringBackup] = useState(false);
-  const [dbStatus, setDbStatus] = useState({
-    loading: true,
-    ok: null,
-    path: "",
-    checkedAt: null,
-    error: "",
-  });
-  // Account General state
-  const [userInfo, setUserInfo] = useState({ username: '', password: '', newPassword: '', confirmPassword: '' });
-  const [userInfoLoading, setUserInfoLoading] = useState(true);
-  const [userInfoError, setUserInfoError] = useState('');
-  const [userInfoSuccess, setUserInfoSuccess] = useState('');
+const MAX_IMPORT_BYTES = 25 * 1024 * 1024;
+
+function AccountTab() {
+  const { notify } = useToast();
+  const [form, setForm] = useState({ username: "", password: "", newPassword: "", confirmPassword: "" });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    const savedTheme = localStorage.getItem("theme");
-    const isDark = savedTheme === "dark";
-    setDarkMode(isDark);
-    document.body.classList.toggle("dark-mode", isDark);
+    API.get("/api/auth/me")
+      .then((res) => setForm((f) => ({ ...f, username: res?.data?.user?.username || "" })))
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
-  const fetchBackups = useCallback(async () => {
-    try {
-      setLoadingBackups(true);
-      const response = await API.get("/api/database/backups");
-      const list = response.data?.backups || [];
-      setBackups(list);
-      if (list.length === 0) {
-        setSelectedBackup("");
-      } else if (!list.includes(selectedBackup)) {
-        setSelectedBackup(list[0]);
-      }
-    } catch (err) {
-      console.error("Failed to load backups:", err);
-    } finally {
-      setLoadingBackups(false);
-    }
-  }, [selectedBackup]);
+  const setField = (name) => (event) => setForm((f) => ({ ...f, [name]: event.target.value }));
 
-  useEffect(() => {
-    fetchDbStatus();
-    fetchBackups();
-  }, [fetchBackups]);
-
-  const fetchDbStatus = async () => {
-    try {
-      setDbStatus((prev) => ({ ...prev, loading: true, error: "" }));
-      const response = await API.get("/api/database/status");
-      setDbStatus({
-        loading: false,
-        ok: response.data?.ok === true,
-        path: response.data?.path || "",
-        checkedAt: new Date().toISOString(),
-        error: response.data?.error || "",
-      });
-    } catch (err) {
-      setDbStatus({
-        loading: false,
-        ok: false,
-        path: "",
-        checkedAt: new Date().toISOString(),
-        error: err?.response?.data?.error || err?.message || "Failed to check database status",
-      });
-    }
-  };
-
-  const handleExportDatabase = async () => {
-    try {
-      setExporting(true);
-      const response = await API.get("/api/database/export", {
-        responseType: "blob",
-      });
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", `invoices-backup-${new Date().toISOString().split("T")[0]}.sql`);
-      document.body.appendChild(link);
-      link.click();
-      link.parentNode?.removeChild(link);
-      window.URL.revokeObjectURL(url);
-      alert("Database exported successfully");
-    } catch (err) {
-      console.error("Export failed:", err);
-      alert("Failed to export database");
-    } finally {
-      setExporting(false);
-    }
-  };
-
-
-
-  const handleImportDatabase = async (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    if (!file.name.endsWith(".sql")) {
-      alert("Please select a valid .sql file");
-      return;
-    }
-
-    const confirmed = window.confirm(
-      "Importing a database will replace your current data and restart the database connection. A backup will be created. Continue?"
-    );
-    
-    if (!confirmed) {
-      event.target.value = "";
-      return;
-    }
-
-    try {
-      setImporting(true);
-      const formData = new FormData();
-      formData.append("database", file);
-
-      const response = await API.post("/api/database/import", formData, {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-      });
-
-      alert(response.data.message || "Database imported and restarted successfully.");
-      event.target.value = "";
-    } catch (err) {
-      console.error("Import failed:", err);
-      alert(err?.response?.data?.error || "Failed to import database");
-      event.target.value = "";
-    } finally {
-      setImporting(false);
-    }
-  };
-
-  const handleRestartDatabase = async () => {
-    const confirmed = window.confirm(
-      "This will restart the database connection. Continue?"
-    );
-    
-    if (!confirmed) return;
-
-    try {
-      setRestarting(true);
-      const response = await API.post("/api/database/restart");
-      alert(response.data.message || "Database restarted successfully");
-      await fetchDbStatus();
-    } catch (err) {
-      console.error("Restart failed:", err);
-      alert(err?.response?.data?.error || "Failed to restart database");
-    } finally {
-      setRestarting(false);
-    }
-  };
-
-  const handleRestoreBackup = async () => {
-    if (!selectedBackup) return;
-
-    const confirmed = window.confirm(
-      "This will replace your current database with the selected backup and restart the database connection. Continue?"
-    );
-
-    if (!confirmed) return;
-
-    try {
-      setRestoringBackup(true);
-      const response = await API.post("/api/database/backups/use", {
-        filename: selectedBackup,
-      });
-      alert(response.data.message || "Backup restored successfully");
-      await fetchDbStatus();
-    } catch (err) {
-      console.error("Restore failed:", err);
-      alert(err?.response?.data?.error || "Failed to restore backup");
-    } finally {
-      setRestoringBackup(false);
-    }
-  };
-
-  const handleDeleteAllBackups = async () => {
-    const confirmed = window.confirm(
-      "This will permanently delete all backup files. Continue?"
-    );
-
-    if (!confirmed) return;
-
-    try {
-      setDeletingBackups(true);
-      const response = await API.post("/api/database/backups/delete-all");
-      alert(`Deleted ${response.data.deleted || 0} backups`);
-      setSelectedBackup("");
-      await fetchBackups();
-    } catch (err) {
-      console.error("Delete backups failed:", err);
-      alert(err?.response?.data?.error || "Failed to delete backups");
-    } finally {
-      setDeletingBackups(false);
-    }
-  };
-
-  const handleToggleDarkMode = () => {
-    const nextMode = !darkMode;
-    setDarkMode(nextMode);
-    document.body.classList.toggle("dark-mode", nextMode);
-    localStorage.setItem("theme", nextMode ? "dark" : "light");
-  };
-
-  const handleLogout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
-    if (onLogout) onLogout();
-    window.location.reload();
-  };
-
-  useEffect(() => {
-    // Fetch current user info for Account General
-    API.get('/api/auth/me')
-      .then(res => {
-        const username = res?.data?.user?.username || '';
-        setUserInfo(u => ({ ...u, username }));
-        setUserInfoLoading(false);
-      })
-      .catch(() => setUserInfoLoading(false));
-  }, []);
-
-  const handleUserInfoChange = e => {
-    const { name, value } = e.target;
-    setUserInfo(u => ({ ...u, [name]: value }));
-  };
-
-  const handleUserInfoSave = async e => {
-    e.preventDefault();
-    setUserInfoError('');
-    setUserInfoSuccess('');
-    if (userInfo.newPassword && userInfo.newPassword !== userInfo.confirmPassword) {
-      setUserInfoError('Passwords do not match');
+  const handleSave = async (event) => {
+    event.preventDefault();
+    setError("");
+    if (form.newPassword && form.newPassword !== form.confirmPassword) {
+      setError("New passwords do not match");
       return;
     }
     try {
-      await API.post('/api/auth/update', {
-        username: userInfo.username,
-        password: userInfo.password,
-        newPassword: userInfo.newPassword
+      setSaving(true);
+      await API.post("/api/auth/update", {
+        username: form.username,
+        password: form.password,
+        newPassword: form.newPassword,
       });
-      setUserInfoSuccess('Account updated successfully');
-      setUserInfo(u => ({ ...u, password: '', newPassword: '', confirmPassword: '' }));
+      notify("Account updated");
+      setForm((f) => ({ ...f, password: "", newPassword: "", confirmPassword: "" }));
     } catch (err) {
-      setUserInfoError(err?.response?.data?.error || 'Failed to update account');
+      setError(errorMessage(err, "Failed to update account"));
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
-    <div className="settings-container">
-      <div className="settings-sidebar">
-        <h3>Settings</h3>
-        <nav className="settings-nav">
-            <button
-            className={`settings-nav-item ${activeTab === "general" ? "active" : ""}`}
-            onClick={() => setActiveTab("general")}
-          >
-            Account General
-          </button>
-          <button
-            className={`settings-nav-item ${activeTab === "data" ? "active" : ""}`}
-            onClick={() => setActiveTab("data")}
-          >
-            Data
-          </button>
-          <button
-            className={`settings-nav-item ${activeTab === "appearance" ? "active" : ""}`}
-            onClick={() => setActiveTab("appearance")}
-          >
-            Appearance
-          </button>
-          <button
-            className="settings-nav-item btn-logout"
-            style={{ color: 'red', marginTop: 24 }}
-            onClick={handleLogout}
-          >
-            Logout
-          </button>
-        </nav>
+    <section className="card max-w-xl p-6" aria-labelledby="acct">
+      <h2 id="acct" className="mb-1 font-semibold">
+        Account
+      </h2>
+      <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">
+        Enter your current password to change your username or password.
+      </p>
+      <form onSubmit={handleSave} className="space-y-4">
+        {error && <Alert>{error}</Alert>}
+        <Field label="Username" htmlFor="st-username">
+          <input id="st-username" className="field" value={form.username} onChange={setField("username")} autoComplete="username" required disabled={loading} />
+        </Field>
+        <Field label="Current password" htmlFor="st-current">
+          <input id="st-current" type="password" className="field" value={form.password} onChange={setField("password")} autoComplete="current-password" required disabled={loading} />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="New password" htmlFor="st-new">
+            <input id="st-new" type="password" className="field" value={form.newPassword} onChange={setField("newPassword")} autoComplete="new-password" minLength={8} disabled={loading} />
+          </Field>
+          <Field label="Confirm new password" htmlFor="st-confirm">
+            <input id="st-confirm" type="password" className="field" value={form.confirmPassword} onChange={setField("confirmPassword")} autoComplete="new-password" disabled={loading} />
+          </Field>
+        </div>
+        <button type="submit" className="btn-primary" disabled={loading || saving}>
+          {saving ? "Saving..." : "Save"}
+        </button>
+      </form>
+    </section>
+  );
+}
+
+function AppearanceTab() {
+  const { theme, toggleTheme } = useTheme();
+  const dark = theme === "dark";
+  return (
+    <section className="card max-w-xl p-6" aria-labelledby="appearance">
+      <h2 id="appearance" className="mb-4 font-semibold">
+        Appearance
+      </h2>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <div className="text-sm font-medium">Dark mode</div>
+          <div className="text-sm text-slate-500 dark:text-slate-400">Reduce glare with a darker color scheme.</div>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={dark}
+          aria-label="Dark mode"
+          onClick={toggleTheme}
+          className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${dark ? "bg-brand-600" : "bg-slate-300"}`}
+        >
+          <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${dark ? "translate-x-5" : ""}`} />
+        </button>
       </div>
+    </section>
+  );
+}
 
-      <div className="settings-content">
-        {activeTab === "general" && (
-          <div className="settings-section">
-            <h2>Account General</h2>
-            <form className="account-form" onSubmit={handleUserInfoSave}>
-              <div className="settings-item">
-                <label>Username</label>
-                <input
-                  type="text"
-                  name="username"
-                  value={userInfo.username}
-                  onChange={handleUserInfoChange}
-                  autoComplete="username"
-                  required
-                  disabled={userInfoLoading}
-                />
-              </div>
-              <div className="settings-item">
-                <label>Current Password</label>
-                <input
-                  type="password"
-                  name="password"
-                  value={userInfo.password}
-                  onChange={handleUserInfoChange}
-                  autoComplete="current-password"
-                  required
-                  disabled={userInfoLoading}
-                />
-              </div>
-              <div className="settings-item">
-                <label>New Password</label>
-                <input
-                  type="password"
-                  name="newPassword"
-                  value={userInfo.newPassword}
-                  onChange={handleUserInfoChange}
-                  autoComplete="new-password"
-                  disabled={userInfoLoading}
-                />
-              </div>
-              <div className="settings-item">
-                <label>Confirm New Password</label>
-                <input
-                  type="password"
-                  name="confirmPassword"
-                  value={userInfo.confirmPassword}
-                  onChange={handleUserInfoChange}
-                  autoComplete="new-password"
-                  disabled={userInfoLoading}
-                />
-              </div>
-              {userInfoError && <div className="error">{userInfoError}</div>}
-              {userInfoSuccess && <div className="success">{userInfoSuccess}</div>}
-              <button type="submit" className="btn-save" disabled={userInfoLoading}>Save</button>
-            </form>
-          </div>
-        )}
+function DataTab() {
+  const { notify } = useToast();
+  const fileInput = useRef(null);
+  const [status, setStatus] = useState({ loading: true, ok: null, path: "", tables: null, error: "", checkedAt: null });
+  const [backups, setBackups] = useState([]);
+  const [selected, setSelected] = useState("");
+  const [busy, setBusy] = useState("");
+  const [confirm, setConfirm] = useState(null);
 
-        {activeTab === "data" && (
-          <div className="settings-section">
-            <h2>Data Management</h2>
-            <div className="settings-item">
-              <div className="settings-item-stack">
-                <div>
-                  <h3>Database Status</h3>
-                  <p>Check if the database is running</p>
-                </div>
-                <div className="db-status-row">
-                  <span
-                    className={`status-pill ${
-                      dbStatus.loading
-                        ? "status-loading"
-                        : dbStatus.ok
-                        ? "status-ok"
-                        : "status-error"
-                    }`}
-                  >
-                    {dbStatus.loading ? "Checking..." : dbStatus.ok ? "Running" : "Offline"}
-                  </span>
-                  <button
-                    className="btn-secondary"
-                    onClick={fetchDbStatus}
-                    disabled={dbStatus.loading}
-                  >
-                    Refresh
-                  </button>
-                </div>
-                {dbStatus.path && (
-                  <p className="db-meta">DB Path: {dbStatus.path}</p>
-                )}
-                {dbStatus.checkedAt && (
-                  <p className="db-meta">
-                    Last Checked: {new Date(dbStatus.checkedAt).toLocaleString()}
-                  </p>
-                )}
-                {dbStatus.error && <p className="db-error">{dbStatus.error}</p>}
-              </div>
-            </div>
-            <div className="settings-item">
-              <div>
-                <h3>Export Database</h3>
-                <p>Download a backup of your invoices database</p>
-              </div>
-              <button
-                onClick={handleExportDatabase}
-                disabled={exporting}
-                className="btn-export"
-              >
-                {exporting ? "Exporting..." : "Export Database"}
-              </button>
-            </div>
-            <div className="settings-item">
-              <div>
-                <h3>Import Database</h3>
-                <p>Replace current database with a backup file</p>
-              </div>
-              <label className="btn-import">
-                <input
-                  type="file"
-                  accept=".sql"
-                  onChange={handleImportDatabase}
-                  disabled={importing}
-                  style={{ display: "none" }}
-                />
-                {importing ? "Importing..." : "Import Database"}
-              </label>
-            </div>
-            <div className="settings-item">
-              <div>
-                <h3>Restart Database</h3>
-                <p>Restart the database connection</p>
-              </div>
-              <button
-                onClick={handleRestartDatabase}
-                disabled={restarting}
-                className="btn-secondary"
-              >
-                {restarting ? "Restarting..." : "Restart Database"}
-              </button>
-            </div>
-            <div className="settings-item">
-              <div>
-                <h3>Backup Database</h3>
-                <p>Select a backup to restore, or delete all backups</p>
-              </div>
-              <div className="backup-actions">
-                <select
-                  className="backup-select"
-                  value={selectedBackup}
-                  onChange={(e) => setSelectedBackup(e.target.value)}
-                  disabled={loadingBackups || backups.length === 0}
-                >
-                  {backups.length === 0 ? (
-                    <option value="">No backups found</option>
-                  ) : (
-                    backups.map((file) => (
-                      <option key={file} value={file}>
-                        {file}
-                      </option>
-                    ))
-                  )}
-                </select>
-                <button
-                  onClick={fetchBackups}
-                  disabled={loadingBackups}
-                  className="btn-secondary"
-                >
-                  {loadingBackups ? "Refreshing..." : "Refresh"}
-                </button>
-                <button
-                  onClick={handleRestoreBackup}
-                  disabled={!selectedBackup || restoringBackup}
-                  className="btn-export"
-                >
-                  {restoringBackup ? "Restoring..." : "Use Backup"}
-                </button>
-                <button
-                  onClick={handleDeleteAllBackups}
-                  disabled={backups.length === 0 || deletingBackups}
-                  className="btn-danger"
-                >
-                  {deletingBackups ? "Deleting..." : "Delete All"}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+  const checkStatus = useCallback(async () => {
+    setStatus((s) => ({ ...s, loading: true }));
+    try {
+      const { data } = await API.get("/api/database/status");
+      setStatus({ loading: false, ok: data.ok === true, path: data.path || "", tables: data.tables || null, error: data.error || "", checkedAt: new Date() });
+    } catch (err) {
+      setStatus({ loading: false, ok: false, path: "", tables: null, error: errorMessage(err, "Failed to check database status"), checkedAt: new Date() });
+    }
+  }, []);
 
-        {activeTab === "appearance" && (
-          <div className="settings-section">
-            <h2>Appearance</h2>
-            <div className="settings-item">
-              <div>
-                <h3>Dark Mode</h3>
-                <p>Reduce glare with a darker color scheme</p>
-              </div>
-              <label className="toggle-switch">
-                <input
-                  type="checkbox"
-                  checked={darkMode}
-                  onChange={handleToggleDarkMode}
-                />
-                <span className="toggle-slider" />
-              </label>
-            </div>
+  const fetchBackups = useCallback(async () => {
+    try {
+      const { data } = await API.get("/api/database/backups");
+      const list = data?.backups || [];
+      setBackups(list);
+      setSelected((current) => (list.includes(current) ? current : list[0] || ""));
+    } catch (err) {
+      notify(errorMessage(err, "Failed to load backups"), "error");
+    }
+  }, [notify]);
+
+  useEffect(() => {
+    checkStatus();
+    fetchBackups();
+  }, [checkStatus, fetchBackups]);
+
+  const handleExport = async () => {
+    try {
+      setBusy("export");
+      const response = await API.get("/api/database/export", { responseType: "blob" });
+      const url = URL.createObjectURL(new Blob([response.data], { type: "application/sql" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `dp-invoices-backup-${new Date().toISOString().split("T")[0]}.sql`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      notify("Backup downloaded");
+    } catch (err) {
+      notify("Failed to export database", "error");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const handleFilePicked = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".sql")) {
+      notify("Please select a .sql backup file", "error");
+      return;
+    }
+    if (file.size > MAX_IMPORT_BYTES) {
+      notify("File is too large (25 MB maximum)", "error");
+      return;
+    }
+    setConfirm({
+      title: "Replace all data?",
+      message: `Importing "${file.name}" replaces ALL current data. A safety backup of the current data is saved first.`,
+      label: "Import",
+      run: async () => {
+        const formData = new FormData();
+        formData.append("database", file);
+        const { data } = await API.post("/api/database/import", formData, { headers: { "Content-Type": "multipart/form-data" } });
+        return data.message || "Database imported";
+      },
+    });
+  };
+
+  const askRestore = () =>
+    setConfirm({
+      title: "Restore this backup?",
+      message: `"${selected}" will replace all current data. A safety backup of the current data is saved first.`,
+      label: "Restore",
+      run: async () => (await API.post("/api/database/backups/use", { filename: selected })).data.message || "Backup restored",
+    });
+
+  const askDeleteAll = () =>
+    setConfirm({
+      title: "Delete all backups?",
+      message: "All backup files stored on the server will be permanently deleted.",
+      label: "Delete all",
+      danger: true,
+      run: async () => `Deleted ${(await API.post("/api/database/backups/delete-all")).data.deleted || 0} backups`,
+    });
+
+  const runConfirmed = async () => {
+    try {
+      setBusy("confirm");
+      const message = await confirm.run();
+      notify(message);
+      setConfirm(null);
+      await Promise.all([checkStatus(), fetchBackups()]);
+    } catch (err) {
+      notify(errorMessage(err, "Operation failed"), "error");
+      setConfirm(null);
+    } finally {
+      setBusy("");
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <section className="card p-6" aria-labelledby="db-status">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="db-status" className="font-semibold">
+              Database status
+            </h2>
+            {status.path && <p className="text-sm text-slate-500 dark:text-slate-400">{status.path}</p>}
           </div>
+          <div className="flex items-center gap-3">
+            <span
+              role="status"
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                status.loading
+                  ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                  : status.ok
+                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+                  : "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300"
+              }`}
+            >
+              {status.loading ? "Checking..." : status.ok ? "Connected" : "Offline"}
+            </span>
+            <button type="button" className="btn-secondary px-3 py-1" onClick={checkStatus} disabled={status.loading}>
+              Refresh
+            </button>
+          </div>
+        </div>
+        {status.error && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{status.error}</p>}
+        {status.tables && (
+          <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {Object.entries(status.tables).map(([name, count]) => (
+              <div key={name} className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800">
+                <dt className="text-xs capitalize text-slate-500 dark:text-slate-400">{name.replace("_", " ")}</dt>
+                <dd className="font-semibold tabular-nums">{count}</dd>
+              </div>
+            ))}
+          </dl>
         )}
+        {status.checkedAt && <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Last checked {status.checkedAt.toLocaleTimeString()}</p>}
+      </section>
+
+      <section className="card p-6" aria-labelledby="db-export">
+        <h2 id="db-export" className="font-semibold">
+          Export and import
+        </h2>
+        <p className="mb-4 mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Download a full .sql backup, or replace all data from a backup file (25 MB maximum).
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-primary" onClick={handleExport} disabled={busy === "export"}>
+            {busy === "export" ? "Exporting..." : "Export database"}
+          </button>
+          <button type="button" className="btn-secondary" onClick={() => fileInput.current?.click()}>
+            Import database...
+          </button>
+          <input ref={fileInput} type="file" accept=".sql" className="sr-only" tabIndex={-1} onChange={handleFilePicked} aria-label="Choose .sql backup file" />
+        </div>
+      </section>
+
+      <section className="card p-6" aria-labelledby="db-backups">
+        <h2 id="db-backups" className="font-semibold">
+          Server backups
+        </h2>
+        <p className="mb-4 mt-1 text-sm text-slate-500 dark:text-slate-400">
+          A safety backup is saved automatically before every import or restore.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Backup file"
+            className="field max-w-xs"
+            value={selected}
+            onChange={(e) => setSelected(e.target.value)}
+            disabled={backups.length === 0}
+          >
+            {backups.length === 0 ? <option value="">No backups found</option> : backups.map((file) => <option key={file}>{file}</option>)}
+          </select>
+          <button type="button" className="btn-secondary" onClick={fetchBackups}>
+            Refresh
+          </button>
+          <button type="button" className="btn-primary" onClick={askRestore} disabled={!selected}>
+            Restore
+          </button>
+          <button type="button" className="btn-danger" onClick={askDeleteAll} disabled={backups.length === 0}>
+            Delete all
+          </button>
+        </div>
+      </section>
+
+      <ConfirmDialog
+        open={Boolean(confirm)}
+        title={confirm?.title}
+        message={confirm?.message}
+        confirmLabel={confirm?.label}
+        danger={confirm?.danger !== false}
+        busy={busy === "confirm"}
+        onConfirm={runConfirmed}
+        onCancel={() => busy !== "confirm" && setConfirm(null)}
+      />
+    </div>
+  );
+}
+
+export default function Settings({ user }) {
+  const isAdmin = user?.role === "admin";
+  const tabs = [
+    { id: "account", label: "Account" },
+    { id: "appearance", label: "Appearance" },
+    ...(isAdmin ? [{ id: "data", label: "Data" }] : []),
+  ];
+  const [active, setActive] = useState("account");
+
+  return (
+    <div>
+      <PageHeader title="Settings" />
+      <div role="tablist" aria-label="Settings sections" className="mb-6 flex gap-1 border-b border-slate-200 dark:border-slate-800">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            id={`tab-${tab.id}`}
+            aria-selected={active === tab.id}
+            aria-controls={`panel-${tab.id}`}
+            onClick={() => setActive(tab.id)}
+            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${
+              active === tab.id
+                ? "border-brand-600 text-brand-700 dark:text-brand-300"
+                : "border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`panel-${active}`} aria-labelledby={`tab-${active}`}>
+        {active === "account" && <AccountTab />}
+        {active === "appearance" && <AppearanceTab />}
+        {active === "data" && isAdmin && <DataTab />}
       </div>
     </div>
   );

@@ -1,5 +1,7 @@
 import React, { useState } from "react";
-import API from "../api";
+import API, { errorMessage } from "../api";
+import AuthShell from "../components/AuthShell";
+import { Alert, Field } from "../components/ui";
 
 export default function PasswordChange({ username, onComplete }) {
   const [accountName, setAccountName] = useState(username || "");
@@ -16,7 +18,6 @@ export default function PasswordChange({ username, onComplete }) {
       setError("New passwords do not match");
       return;
     }
-
     try {
       setSaving(true);
       await API.post("/api/auth/update", {
@@ -26,59 +27,65 @@ export default function PasswordChange({ username, onComplete }) {
       });
       onComplete(accountName);
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || "Failed to update account");
+      setError(errorMessage(requestError, "Failed to update account"));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="login-container">
-      <form className="login-form" onSubmit={handleSubmit}>
-        <h2>Change your password</h2>
-        <p>You must set a new password before continuing.</p>
-        {error && <div className="error">{error}</div>}
-        <label htmlFor="account-username">Username</label>
-        <input
-          id="account-username"
-          value={accountName}
-          onChange={(event) => setAccountName(event.target.value)}
-          autoComplete="username"
-          required
-        />
-        <label htmlFor="current-password">Current password</label>
-        <input
-          id="current-password"
-          type="password"
-          value={currentPassword}
-          onChange={(event) => setCurrentPassword(event.target.value)}
-          autoComplete="current-password"
-          required
-        />
-        <label htmlFor="new-password">New password</label>
-        <input
-          id="new-password"
-          type="password"
-          value={newPassword}
-          onChange={(event) => setNewPassword(event.target.value)}
-          autoComplete="new-password"
-          minLength={8}
-          required
-        />
-        <label htmlFor="confirm-password">Confirm new password</label>
-        <input
-          id="confirm-password"
-          type="password"
-          value={confirmPassword}
-          onChange={(event) => setConfirmPassword(event.target.value)}
-          autoComplete="new-password"
-          minLength={8}
-          required
-        />
-        <button type="submit" disabled={saving}>
-          {saving ? "Saving..." : "Save password"}
+    <AuthShell title="Change your password" subtitle="You must set a new password before continuing">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {error && <Alert>{error}</Alert>}
+        <Field label="Username" htmlFor="pc-username">
+          <input
+            id="pc-username"
+            className="field"
+            value={accountName}
+            onChange={(e) => setAccountName(e.target.value)}
+            autoComplete="username"
+            required
+          />
+        </Field>
+        <Field label="Current password" htmlFor="pc-current">
+          <input
+            id="pc-current"
+            type="password"
+            className="field"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            autoComplete="current-password"
+            required
+          />
+        </Field>
+        <Field label="New password" htmlFor="pc-new">
+          <input
+            id="pc-new"
+            type="password"
+            className="field"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            autoComplete="new-password"
+            minLength={8}
+            required
+          />
+        </Field>
+        <Field label="Confirm new password" htmlFor="pc-confirm">
+          <input
+            id="pc-confirm"
+            type="password"
+            className="field"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            autoComplete="new-password"
+            minLength={8}
+            required
+          />
+        </Field>
+        <button type="submit" className="btn-primary w-full" disabled={saving}>
+          {saving ? "Saving..." : "Save and continue"}
         </button>
       </form>
-    </div>
+    </AuthShell>
   );
 }
