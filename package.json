@@ -6,7 +6,8 @@
     "dev": "concurrently \"npm start --prefix frontend\" \"npm start --prefix backend\"",
     "build": "npm run build --prefix frontend",
     "start": "concurrently \"npm start --prefix backend\" \"npm start --prefix frontend\"",
-    "package": "node tools/package-for-hostinger.js",`n      "build:react": "npm run build --prefix frontend",
+    "package": "node tools/package-for-hostinger.js",
+      "build:react": "npm run build --prefix frontend",
     "test:migration": "node --test tools/migration-utils.test.js",
     "postinstall": "npm install --prefix backend && npm install --prefix frontend"
   },
