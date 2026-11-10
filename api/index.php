@@ -9,6 +9,7 @@ require_once __DIR__ . '/lib/auth_routes.php';
 require_once __DIR__ . '/lib/clients.php';
 require_once __DIR__ . '/lib/company.php';
 require_once __DIR__ . '/lib/invoices.php';
+require_once __DIR__ . '/lib/invoice_render.php';
 require_once __DIR__ . '/lib/rates.php';
 
 set_error_handler(static function (int $severity, string $message, string $file, int $line): bool {
@@ -151,11 +152,7 @@ function dispatchApi(): never
         }
         if (preg_match('#^/invoices/(\d+)/pdf/([^/]+)$#', $path, $match)) {
             requireMethod('GET');
-            $invoice = getOwnedInvoice($userId, positiveId($match[1], 'invoice ID'));
-            fail(501, 'PDF generation will be added in Phase 4', [
-                'invoice' => $invoice['invoice_number'],
-                'status' => $invoice['status'],
-            ]);
+            renderInvoicePdf($userId, positiveId($match[1], 'invoice ID'));
         }
         if (preg_match('#^/invoices/(\d+)$#', $path, $match)) {
             $invoiceId = positiveId($match[1], 'invoice ID');

@@ -97,8 +97,8 @@ fully paid. Dashboard statistics count all users' invoices and always treat
 `Advance` as half paid, regardless of `advance_required`.
 
 The preview includes company/client details, line items, payment totals, notes,
-bank information, status watermark, and browser print/PDF links. The PDF route
-uses Puppeteer/Chromium to render the preview.
+bank information, status watermark, and browser print/PDF links. The legacy PDF route
+used Puppeteer/Chromium to render the preview; the PHP API uses Dompdf.
 
 ### Company and rates
 
@@ -290,8 +290,9 @@ than auth/me, auth/update, and auth/logout. Invoice totals and payment states
 are calculated in `api/lib/invoices.php` and shared by dashboard statistics
 and preview.
 
-PDF generation intentionally returns HTTP 501 until Phase 4 adds the PHP PDF
-renderer. The old SQLite database management endpoints are not implemented in
+PDF generation uses Dompdf (`api/lib/invoice_render.php`), sharing the HTML
+builder with the preview. Setup: run `composer install` in `api/` (`vendor/` is
+gitignored) and enable the PHP `mbstring` and `gd` extensions. The old SQLite database management endpoints are not implemented in
 the replacement API yet; database management is Phase 5.
 
 Offline API checks:

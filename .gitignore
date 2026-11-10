@@ -60,6 +60,9 @@ Desktop.ini
 uploads/
 resources/
 
+# PHP dependencies (restore with composer install in api/)
+/api/vendor/
+
 # SQL exports containing user data
 /database/data.sql
 /database/dp_invoices_full.sql
