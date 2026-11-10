@@ -11,7 +11,8 @@ function fetchCmeRates(): never
             'method' => 'POST',
             'timeout' => 10,
             'ignore_errors' => true,
-            'header' => "User-Agent: invoice-app/1.0\r\nX-Requested-With: XMLHttpRequest\r\n",
+            'content' => '',
+            'header' => "User-Agent: invoice-app/1.0\r\nX-Requested-With: XMLHttpRequest\r\nContent-Length: 0\r\n",
         ],
     ]);
     $response = @file_get_contents($endpoint, false, $context);
