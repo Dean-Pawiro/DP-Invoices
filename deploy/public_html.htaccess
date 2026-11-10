@@ -1,5 +1,5 @@
 Options -Indexes
-DirectoryIndex index.html
+DirectoryIndex index.html index.php
 
 <FilesMatch "(^\.|\.(sql|log|bak|env|lock)$|^composer\.json$)">
   Require all denied
