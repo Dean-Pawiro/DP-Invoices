@@ -12,7 +12,7 @@ final class ApiException extends RuntimeException
     }
 }
 
-function jsonResponse(array $body, int $status = 200): never
+function jsonResponse(array|object $body, int $status = 200): never
 {
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
