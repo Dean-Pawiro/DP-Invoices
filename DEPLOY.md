@@ -36,6 +36,8 @@ Choose one setup path:
 
 The app must live at the root of a domain or subdomain (for example `https://invoices.example.com`), not in a subfolder.
 
+**Using a subdomain with a custom folder:** in hPanel -> **Domains -> Subdomains**, create the subdomain and set its document root to the folder you want, for example `public_html/dp-invoices/public`. Then extract the zip into that folder (instead of `public_html`) so `index.html`, `api/` and `.htaccess` sit directly inside it. All other steps are the same. If the folder is inside your main domain's `public_html`, its files are also reachable through the main domain's address; `.htaccess` still blocks the private ones, but the app only works on the subdomain. A folder outside `public_html` is cleaner if Hostinger allows it.
+
 ## Step 4A: Fresh start with the installer
 
 1. Open `https://your-domain/install/`.
