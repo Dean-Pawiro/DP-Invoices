@@ -127,6 +127,19 @@ function assertOwnedClient(PDO $connection, int $userId, ?int $clientId): void
     }
 }
 
+function numericInvoiceFields(array $invoice): array
+{
+    if (isset($invoice['subtotal'])) {
+        $invoice['subtotal'] = (float)$invoice['subtotal'];
+    }
+    foreach ($invoice['items'] ?? [] as $index => $item) {
+        foreach (['quantity', 'unit_price', 'total'] as $field) {
+            $invoice['items'][$index][$field] = (float)$item[$field];
+        }
+    }
+    return $invoice;
+}
+
 function getOwnedInvoice(int $userId, int $invoiceId): array
 {
     $statement = database()->prepare(
@@ -158,7 +171,7 @@ function listInvoices(int $userId): never
          WHERE i.user_id = ? ORDER BY i.invoice_date ASC, i.id ASC'
     );
     $statement->execute([$userId]);
-    jsonResponse($statement->fetchAll());
+    jsonResponse(array_map('numericInvoiceFields', $statement->fetchAll()));
 }
 
 function createInvoice(int $userId, array $data): never

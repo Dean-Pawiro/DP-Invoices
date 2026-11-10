@@ -160,7 +160,7 @@ function dispatchApi(): never
         if (preg_match('#^/invoices/(\d+)$#', $path, $match)) {
             $invoiceId = positiveId($match[1], 'invoice ID');
             if ($method === 'GET') {
-                jsonResponse(getOwnedInvoice($userId, $invoiceId));
+                jsonResponse(numericInvoiceFields(getOwnedInvoice($userId, $invoiceId)));
             }
             if ($method === 'PATCH') {
                 patchInvoice($userId, $invoiceId, requestJson());
