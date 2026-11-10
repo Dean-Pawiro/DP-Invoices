@@ -1,7 +1,10 @@
 <?php
 declare(strict_types=1);
 
-return [
+// Deployment settings live in config.local.php (written by /install or edited by hand).
+$local = is_file(__DIR__ . '/config.local.php') ? require __DIR__ . '/config.local.php' : [];
+
+return array_replace_recursive([
     'database' => [
         'host' => getenv('DB_HOST') ?: 'localhost',
         'port' => getenv('DB_PORT') ?: '3306',
@@ -16,4 +19,4 @@ return [
     'session_name' => 'dp_invoices_session',
     'login_attempt_limit' => 5,
     'login_window_seconds' => 900,
-];
+], is_array($local) ? $local : []);

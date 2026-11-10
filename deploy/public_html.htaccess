@@ -1,0 +1,23 @@
+Options -Indexes
+DirectoryIndex index.html
+
+<FilesMatch "(^\.|\.(sql|log|bak|env|lock)$|^composer\.json$)">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Force HTTPS on the live site (leave commented out for localhost).
+  #RewriteCond %{HTTPS} off
+  #RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # Private folders and PHP internals are never served directly.
+  RewriteRule ^(storage|database)(/|$) - [F,L]
+  RewriteRule ^api/(lib|vendor|tests)(/|$) - [F,L]
+  RewriteRule ^api/config.*\.php$ - [F,L]
+
+  # Everything under /api goes to the PHP router.
+  RewriteCond %{REQUEST_URI} !^/api/index\.php$
+  RewriteRule ^api(/.*)?$ api/index.php [L]
+</IfModule>

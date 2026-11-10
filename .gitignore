@@ -69,3 +69,7 @@ resources/
 
 # Database backups
 /storage/backups/
+
+# Deployment config with real credentials
+/api/config.local.php
+
