@@ -7,13 +7,6 @@ yarn-error.log
 .env.*
 .DS_Store
 
-# Ignore backend build and portable files
-backend/backend.exe
-backend/index-packaged.js
-backend/download-chromium.js
-backend/setup.js
-backend/invoices.db
-
 # Ignore frontend build and node_modules
 frontend/build/
 frontend/node_modules/

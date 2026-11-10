@@ -313,3 +313,7 @@ service and a database imported using the current schema.
 ## Frontend (Phase 6)
 
 React + Tailwind CSS (dark default, light toggle). Routing uses HashRouter, so URLs look like `/#/invoices`. After installing Tailwind, restart the dev server (`npm start --prefix frontend`).
+
+## Legacy code removed (Phase 10)
+
+The sections above describe the old Express/SQLite app, which was used as the migration baseline. That code (ackend/, electron/, start.bat) has been removed; it remains in git history before commit of Phase 10 and in the original esources/invoices.db.

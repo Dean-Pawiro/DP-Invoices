@@ -1,23 +1,16 @@
 {
   "name": "dp-invoices",
-  "version": "1.0.1",
-  "main": "index.js",
+  "version": "2.0.0",
+  "private": true,
   "scripts": {
-    "dev": "concurrently \"npm start --prefix frontend\" \"npm start --prefix backend\"",
+    "dev": "npm start --prefix frontend",
     "build": "npm run build --prefix frontend",
-    "start": "concurrently \"npm start --prefix backend\" \"npm start --prefix frontend\"",
     "package": "node tools/package-for-hostinger.js",
-      "build:react": "npm run build --prefix frontend",
     "test:migration": "node --test tools/migration-utils.test.js",
-    "postinstall": "npm install --prefix backend && npm install --prefix frontend"
+    "postinstall": "npm install --prefix frontend"
   },
   "devDependencies": {
-    "mysql2": "^3.15.3"
-  },
-  "dependencies": {
-    "bcryptjs": "^3.0.3",
-    "concurrently": "^9.2.1",
-    "express-session": "^1.19.0",
+    "mysql2": "^3.15.3",
     "sqlite3": "^5.1.7"
   }
 }
