@@ -4,8 +4,8 @@ const sqlite3 = require("sqlite3").verbose();
 
 const TABLES = {
   users: {
-    columns: ["id", "username", "password_hash", "created_at"],
-    types: ["integer", "text", "text", "datetime"],
+    columns: ["id", "username", "password_hash", "role", "must_change_password", "created_at"],
+    types: ["integer", "text", "text", "text", "integer", "datetime"],
   },
   clients: {
     columns: ["id", "user_id", "company_name", "contact_person", "email", "phone", "address"],
@@ -207,10 +207,12 @@ function prepareRows(source) {
   const userIds = new Set(users.map((row) => assertInteger(row.id, "users.id")));
   const clientsById = new Map();
 
-  const normalizedUsers = users.map((row) => ({
+  const normalizedUsers = users.map((row, index) => ({
     id: assertInteger(row.id, "users.id"),
     username: normalizeText(row.username, "users.username"),
     password_hash: normalizeText(row.password_hash, "users.password_hash"),
+    role: index === 0 || row.username === "master" ? "admin" : "user",
+    must_change_password: row.username === "master" ? 1 : 0,
     created_at: normalizeDateTime(row.created_at, "users.created_at"),
   }));
   const normalizedClients = source.clients.map((row) => {

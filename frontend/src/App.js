@@ -9,6 +9,8 @@ import InvoiceEdit from "./pages/InvoiceEdit";
 import Invoices from "./pages/Invoices";
 import Settings from "./pages/Settings";
 import Login from "./pages/Login";
+import PasswordChange from "./pages/PasswordChange";
+import Users from "./pages/Users";
 
 function App() {
   const isFileProtocol = typeof window !== "undefined" && window.location.protocol === "file:";
@@ -29,24 +31,40 @@ function App() {
       });
   }, []);
 
+  const completePasswordChange = (username) => {
+    setUser((currentUser) => currentUser && ({
+      ...currentUser,
+      username,
+      must_change_password: false,
+    }));
+  };
+
   if (loading) return <div>Loading...</div>;
 
   return (
     <Router>
-      {user && <Navbar />}
-      <Routes>
-        {!user && <Route path="*" element={<Login onLogin={() => window.location.reload()} />} />}
-        {user && <>
+      {!user ? (
+        <Routes>
+          <Route path="*" element={<Login onLogin={() => window.location.reload()} />} />
+        </Routes>
+      ) : user.must_change_password ? (
+        <PasswordChange username={user.username} onComplete={completePasswordChange} />
+      ) : (
+        <>
+          <Navbar user={user} />
+          <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/company" element={<Company />} />
           <Route path="/clients" element={<Clients />} />
           <Route path="/invoice/create" element={<InvoiceCreate />} />
           <Route path="/invoices" element={<Invoices />} />
           <Route path="/InvoiceEdit/:id" element={<InvoiceEdit />} />
+          {user.role === "admin" && <Route path="/users" element={<Users />} />}
           <Route path="/settings" element={<Settings onLogout={() => setUser(null)} />} />
           <Route path="*" element={<Navigate to="/" />} />
-        </>}
-      </Routes>
+          </Routes>
+        </>
+      )}
     </Router>
   );
 }

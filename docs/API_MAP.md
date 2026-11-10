@@ -257,3 +257,49 @@ nullable `user_id` columns and no declared foreign keys.
 - The generated dump has been imported into the local `dp_invoices` database.
   The verifier passed for all five table counts, full user/client/company
   comparisons, both amount sums, and ten invoice/item spot checks.
+
+## Phase 3 PHP API
+
+The replacement API is implemented in `api/`; the Express backend remains in
+place for the old app. Configure `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`,
+and `APP_SECRET` in the PHP environment or edit `api/config.php`. The secret
+must be at least 32 characters and must not be the template value. PDO uses
+prepared statements, JSON errors use the `{ "error": "..." }` shape, and
+sessions use HTTP-only, SameSite=Lax cookies with Secure enabled on HTTPS.
+Login failures are rate-limited per username/IP using a lock-protected file
+outside the web root.
+
+Before using the new API with a database imported from the earlier Phase 2
+schema, import `database/phase3-account-migration.sql` into that database.
+Fresh imports of `database/dp_invoices_full.sql` already include these fields.
+The first user is an administrator; the legacy `master` account is also made
+an administrator and is required to change its password. New admin-created
+users receive the `user` role and must change their temporary password at
+first login. `POST /auth/register` is disabled; admin-only creation uses
+`GET /auth/users` and `POST /auth/users`.
+
+The target `users` table adds `role` (`admin` or `user`) and
+`must_change_password` to the legacy columns. The role/account policy is
+preserved by the updated SQLite dump generator.
+
+The PHP API implements the auth, clients, company, invoice, preview, stats,
+CSV export, and CME rates routes listed above. Client, invoice, preview, PDF,
+stats, company and CSV operations require a signed-in user and restrict
+records to that user's ID. A required password change gates all app APIs other
+than auth/me, auth/update, and auth/logout. Invoice totals and payment states
+are calculated in `api/lib/invoices.php` and shared by dashboard statistics
+and preview.
+
+PDF generation intentionally returns HTTP 501 until Phase 4 adds the PHP PDF
+renderer. The old SQLite database management endpoints are not implemented in
+the replacement API yet; database management is Phase 5.
+
+Offline API checks:
+
+- `php -d extension=php_pdo_mysql.dll api/tests/invoice_calculation_test.php`
+- `php -d extension=php_pdo_mysql.dll api/tests/auth_helpers_test.php`
+- `npm run test:migration`
+- `npm run build`
+
+Full MySQL-backed CRUD and ownership tests require a running MySQL/MariaDB
+service and a database imported using the current schema.

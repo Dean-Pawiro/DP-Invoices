@@ -35,8 +35,8 @@ test("encodes text as a UTF-8 hex literal", () => {
 test("copies the legacy shared company profile to each user and orders items", () => {
   const rows = prepareRows({
     users: [
-      { id: 2, username: "b", password_hash: "hash-b", created_at: null },
-      { id: 1, username: "a", password_hash: "hash-a", created_at: null },
+      { id: 2, username: "master", password_hash: "hash-b", created_at: null },
+      { id: 1, username: "other", password_hash: "hash-a", created_at: null },
     ],
     clients: [
       { id: 8, user_id: 1, company_name: "", contact_person: "A", email: null, phone: null, address: null },
@@ -67,4 +67,8 @@ test("copies the legacy shared company profile to each user and orders items", (
   ]);
   assert.equal(rows.clients[0].company_name, "");
   assert.equal(rows.invoices[0].notes, "");
+  assert.equal(rows.users[0].role, "admin");
+  assert.equal(rows.users[0].must_change_password, 0);
+  assert.equal(rows.users[1].role, "admin");
+  assert.equal(rows.users[1].must_change_password, 1);
 });
