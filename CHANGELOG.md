@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.1
+
+- The logo has a new filename, so browsers no longer show the cached React logo after an update.
+
 ## 2.1.0
 
 ### Security

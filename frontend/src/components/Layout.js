@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import API from "../api";
+import logo from "../logo.png";
 import { useTheme } from "../theme";
 
 const icon = (d) => (
@@ -61,7 +62,7 @@ export default function Layout({ user }) {
   const sidebar = (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center gap-2 px-5 text-lg font-semibold">
-        <img src="logo192.png" alt="" className="h-8 w-8" />
+        <img src={logo} alt="" className="h-8 w-8" />
         DP Invoices
       </div>
       <nav aria-label="Main" className="flex-1 space-y-1 overflow-y-auto px-3 py-2">
