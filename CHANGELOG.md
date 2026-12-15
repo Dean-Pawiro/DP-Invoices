@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.1
+
+- The sidebar shows the app version.
+
 ## 2.2.0
 
 - New invoice status: Canceled. Canceled invoices stay in the list but count as neither revenue nor outstanding, and their PDF says so.

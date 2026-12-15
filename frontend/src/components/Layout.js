@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import API from "../api";
 import logo from "../logo.png";
 import { useTheme } from "../theme";
+import packageInfo from "../../package.json";
 
 const icon = (d) => (
   <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
@@ -93,6 +94,7 @@ export default function Layout({ user }) {
           {icon("M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9")}
           Log out
         </button>
+        <div className="px-3 pt-2 text-xs text-slate-500 dark:text-slate-400">Version {packageInfo.version}</div>
       </div>
     </div>
   );
