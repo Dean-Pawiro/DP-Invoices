@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import API, { apiUrl, errorMessage } from "../api";
 import { downloadCsv, downloadInvoicePdf, today } from "../download";
 import { useToast } from "../components/Toast";
-import { ConfirmDialog, EmptyState, Icon, PageHeader, Skeleton, StatusDot, money } from "../components/ui";
+import { ConfirmDialog, EmptyState, Icon, InvoiceTotal, PageHeader, Skeleton, StatusDot, StatusOptions } from "../components/ui";
 
 const PAGE_SIZES = [10, 25, 50];
 const COLUMNS = [
@@ -177,9 +177,7 @@ export default function Invoices() {
           </label>
           <select id="inv-status" className="field" value={statusFilter} onChange={(e) => resetPage(setStatusFilter)(e.target.value)}>
             <option value="">All statuses</option>
-            <option value="Paid">Paid</option>
-            <option value="Unpaid">Unpaid</option>
-            <option value="Advance">Advance</option>
+            <StatusOptions />
           </select>
         </div>
         <div>
@@ -267,13 +265,11 @@ export default function Invoices() {
                           value={inv.status || "Unpaid"}
                           onChange={(e) => handleStatusChange(inv.id, e.target.value)}
                         >
-                          <option value="Paid">Paid</option>
-                          <option value="Unpaid">Unpaid</option>
-                          <option value="Advance">Advance</option>
+                          <StatusOptions />
                         </select>
                       </div>
                     </td>
-                    <td className="td text-right tabular-nums">{money(inv.subtotal)}</td>
+                    <td className="td text-right tabular-nums"><InvoiceTotal invoice={inv} /></td>
                     <td className="td">
                       <div className="flex justify-end gap-1">
                         <a

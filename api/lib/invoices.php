@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/http.php';
 
-const INVOICE_STATUSES = ['Unpaid', 'Advance', 'Paid'];
+const INVOICE_STATUSES = ['Unpaid', 'Advance', 'Paid', 'Canceled'];
 const MAX_MONEY_CENTS = 999999999999;
 
 function decimalToScaledInt(mixed $value, int $scale, string $label): int
@@ -59,7 +59,8 @@ function calculateInvoiceAmounts(int $totalCents, string $status): array
     return [
         'total_cents' => $totalCents,
         'paid_cents' => $paidCents,
-        'remaining_cents' => $totalCents - $paidCents,
+        // Nothing is owed on a canceled invoice.
+        'remaining_cents' => $status === 'Canceled' ? 0 : $totalCents - $paidCents,
         'deposit_cents' => intdiv($totalCents + 1, 2),
     ];
 }

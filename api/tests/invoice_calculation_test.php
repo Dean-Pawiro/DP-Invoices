@@ -23,6 +23,10 @@ $paid = calculateInvoiceAmounts(10001, 'Paid');
 assertSameValue(10001, $paid['paid_cents'], 'Paid paid amount');
 assertSameValue(0, $paid['remaining_cents'], 'Paid remaining amount');
 
+$canceled = calculateInvoiceAmounts(10001, 'Canceled');
+assertSameValue(0, $canceled['paid_cents'], 'Canceled paid amount');
+assertSameValue(0, $canceled['remaining_cents'], 'Canceled remaining amount');
+
 assertSameValue(1, decimalToScaledInt('0.0001', 4, 'quantity'), 'Fractional quantity minimum');
 assertSameValue(55000, decimalToScaledInt('5.5', 4, 'quantity'), 'Fractional quantity');
 assertSameValue(1001, decimalToScaledInt(10.01, 2, 'price'), 'Price cents');

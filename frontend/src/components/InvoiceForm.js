@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import API, { errorMessage } from "../api";
 import { useToast } from "./Toast";
-import { Alert, Field, Icon, money } from "./ui";
+import { Alert, Field, Icon, StatusOptions, money } from "./ui";
 
 let nextKey = 1;
 const blankItem = () => ({ key: nextKey++, title: "", description: "", quantity: "1", unit_price: "0" });
@@ -163,9 +163,7 @@ export default function InvoiceForm({ mode, initial, submitLabel, onSubmit, canc
             </Field>
             <Field label="Status" htmlFor="inv-status">
               <select id="inv-status" className="field" value={status} onChange={(e) => setStatus(e.target.value)}>
-                <option value="Paid">Paid</option>
-                <option value="Unpaid">Unpaid</option>
-                <option value="Advance">Advance</option>
+                <StatusOptions />
               </select>
             </Field>
           </>

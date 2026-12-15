@@ -5,7 +5,7 @@ A multi-user web app for managing clients, invoices and PDF invoices. It runs on
 ## Features
 - Login with per-user data isolation: each user only sees their own company profile, clients and invoices.
 - Admin-only account creation and password reset; new accounts must change their password on first login.
-- Invoices with live totals and statuses: Unpaid, Advance (50% deposit) and Paid.
+- Invoices with live totals and statuses: Unpaid, Advance (50% deposit), Paid and Canceled.
 - A4 PDF invoices (Dompdf) and an HTML preview.
 - Dashboard with revenue, outstanding amounts, a 12-month chart and the daily CME USD/EUR rate.
 - CSV export for invoices and clients.
@@ -75,6 +75,7 @@ If Tailwind or its config changes, restart the dev server.
 - **Unpaid**: nothing received, remaining = total.
 - **Advance**: 50% deposit received, remaining = 50%.
 - **Paid**: fully paid, remaining = 0.
+- **Canceled**: kept on record, but counts as neither revenue nor outstanding.
 
 ## License
 See [LICENSE](LICENSE).

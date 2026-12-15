@@ -29,14 +29,25 @@ export function EmptyState({ title, message, children }) {
   );
 }
 
+export const STATUSES = ["Paid", "Unpaid", "Advance", "Canceled"];
+
+export const StatusOptions = () => STATUSES.map((status) => <option key={status} value={status}>{status}</option>);
+
 const STATUS_DOTS = {
   Paid: "bg-emerald-600 dark:bg-emerald-400",
   Unpaid: "bg-red-600 dark:bg-red-400",
   Advance: "bg-amber-500 dark:bg-amber-400",
+  Canceled: "bg-slate-400 dark:bg-slate-500",
 };
 
 export function StatusDot({ status }) {
   return <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOTS[status] || STATUS_DOTS.Unpaid}`} />;
+}
+
+/** Invoice total, struck through when the invoice is canceled and no longer counts. */
+export function InvoiceTotal({ invoice }) {
+  const canceled = invoice.status === "Canceled";
+  return <span className={canceled ? "text-slate-500 line-through dark:text-slate-400" : ""}>{money(invoice.subtotal)}</span>;
 }
 
 export function StatusBadge({ status }) {

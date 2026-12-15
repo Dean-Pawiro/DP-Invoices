@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.0
+
+- New invoice status: Canceled. Canceled invoices stay in the list but count as neither revenue nor outstanding, and their PDF says so.
+- New app icon.
+
 ## 2.1.1
 
 - The logo has a new filename, so browsers no longer show the cached React logo after an update.

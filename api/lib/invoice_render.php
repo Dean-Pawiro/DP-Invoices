@@ -28,7 +28,8 @@ function buildInvoiceHtml(array $data, bool $forPdf, string $nonce = ''): string
     $invoice = $data['invoice'];
     $company = $data['company'];
     $amounts = $data['amounts'];
-    $advanceRequired = (bool)$invoice['advance_required'];
+    $canceled = $invoice['status'] === 'Canceled';
+    $advanceRequired = !$canceled && (bool)$invoice['advance_required'];
     $status = strtoupper((string)$invoice['status']);
     $money = static fn(int $cents): string => '$' . number_format($cents / 100, 2, '.', ',');
 
@@ -63,8 +64,8 @@ function buildInvoiceHtml(array $data, bool $forPdf, string $nonce = ''): string
     if (!$forPdf) {
         $html .= '<button id="print" type="button">Print</button>';
     }
-    $html .= '<table><tr><td><h1>Invoice</h1></td><td class="due">Invoice Due<br>'
-        . $money($amounts['total_cents']) . '</td></tr></table>';
+    $html .= '<table><tr><td><h1>Invoice</h1></td><td class="due">'
+        . ($canceled ? 'Canceled' : 'Invoice Due<br>' . $money($amounts['total_cents'])) . '</td></tr></table>';
     $html .= '<div class="company"><strong class="navy">' . htmlEscape($company['name'] ?? '') . '</strong><br>'
         . '<span class="gray">' . nl2br(htmlEscape($company['address'] ?? '')) . '</span></div>';
     $html .= '<table class="block" style="margin-top:26px"><tr><td style="width:50%"><strong class="navy">Bill To:</strong><br>'

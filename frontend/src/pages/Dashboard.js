@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import API, { errorMessage } from "../api";
-import { Alert, EmptyState, Icon, Skeleton, StatusBadge, PageHeader, money } from "../components/ui";
+import { Alert, EmptyState, Icon, InvoiceTotal, Skeleton, StatusBadge, PageHeader, money } from "../components/ui";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-// Mirrors the API: Paid = full amount, Advance = half rounded up to the cent, Unpaid = nothing.
+// Mirrors the API: Paid = full amount, Advance = half rounded up to the cent, Unpaid and Canceled = nothing.
 function paidAmount(invoice) {
   const cents = Math.round((Number(invoice.subtotal) || 0) * 100);
   if (invoice.status === "Paid") return cents / 100;
@@ -235,7 +235,7 @@ export default function Dashboard() {
                     <td className="td">
                       <StatusBadge status={inv.status} />
                     </td>
-                    <td className="td text-right tabular-nums">{money(inv.subtotal)}</td>
+                    <td className="td text-right tabular-nums"><InvoiceTotal invoice={inv} /></td>
                   </tr>
                 ))}
               </tbody>
