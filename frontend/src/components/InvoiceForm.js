@@ -98,7 +98,7 @@ export default function InvoiceForm({ mode, initial, submitLabel, onSubmit, canc
     event.preventDefault();
     setFormError("");
     if (!validate()) {
-      setFormError("Please fix the highlighted fields.");
+      setFormError("Fix the highlighted fields");
       return;
     }
     const payload = {
@@ -119,7 +119,6 @@ export default function InvoiceForm({ mode, initial, submitLabel, onSubmit, canc
       payload.status = status;
     } else {
       payload.status = "Unpaid";
-      payload.created_at = new Date().toISOString();
     }
     try {
       setSubmitting(true);
@@ -174,7 +173,7 @@ export default function InvoiceForm({ mode, initial, submitLabel, onSubmit, canc
       </section>
 
       <section className="card p-6" aria-label="Line items">
-        <h2 className="mb-4 font-semibold">Items</h2>
+        <h2 className="mb-4 font-medium">Items</h2>
         <ul className="space-y-4">
           {items.map((item, index) => {
             const problem = errors.items?.[item.key];
@@ -228,7 +227,7 @@ export default function InvoiceForm({ mode, initial, submitLabel, onSubmit, canc
                   <div className="flex items-end justify-between gap-2 md:col-span-2">
                     <div>
                       <div className="label">Total</div>
-                      <div className="py-2 text-sm font-semibold tabular-nums">{money(lineTotal(item))}</div>
+                      <div className="py-2 text-sm font-medium tabular-nums">{money(lineTotal(item))}</div>
                     </div>
                     <button
                       type="button"
@@ -263,7 +262,8 @@ export default function InvoiceForm({ mode, initial, submitLabel, onSubmit, canc
           })}
         </ul>
         <button type="button" className="btn-secondary mt-4" onClick={addItem}>
-          + Add item
+          {Icon.plus}
+          Add item
         </button>
       </section>
 
@@ -288,7 +288,7 @@ export default function InvoiceForm({ mode, initial, submitLabel, onSubmit, canc
               <dd className="tabular-nums">{money(advance)}</dd>
             </div>
           )}
-          <div className="flex justify-between border-t border-slate-200 pt-2 text-lg font-bold dark:border-slate-700">
+          <div className="flex justify-between border-t border-slate-200 pt-2 text-lg font-semibold dark:border-slate-700">
             <dt>Total</dt>
             <dd className="tabular-nums" aria-live="polite">
               {money(subtotal)}
@@ -302,7 +302,7 @@ export default function InvoiceForm({ mode, initial, submitLabel, onSubmit, canc
           Cancel
         </Link>
         <button type="submit" className="btn-primary" disabled={submitting}>
-          {submitting ? "Saving..." : submitLabel}
+          {submitting ? "Saving…" : submitLabel}
         </button>
       </div>
     </form>

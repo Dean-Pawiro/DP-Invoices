@@ -4,7 +4,7 @@ A multi-user web app for managing clients, invoices and PDF invoices. It runs on
 
 ## Features
 - Login with per-user data isolation: each user only sees their own company profile, clients and invoices.
-- Admin-only account creation; new accounts must change their password on first login.
+- Admin-only account creation and password reset; new accounts must change their password on first login.
 - Invoices with live totals and statuses: Unpaid, Advance (50% deposit) and Paid.
 - A4 PDF invoices (Dompdf) and an HTML preview.
 - Dashboard with revenue, outstanding amounts, a 12-month chart and the daily CME USD/EUR rate.
@@ -63,6 +63,9 @@ If Tailwind or its config changes, restart the dev server.
 3. Upload `dist/public_html.zip` and follow [DEPLOY.md](DEPLOY.md).
 
 ## Security notes
+- Sessions end after 8 hours without activity (`session_idle_seconds` in `api/config.php`). Changing or resetting a password signs out the user's other sessions.
+- Logins are limited to 5 failures per username and 20 per IP address every 15 minutes.
+- The API and the bundled `.htaccess` send a Content-Security-Policy and other security headers, and redirect to HTTPS.
 - There is no default user. The first admin is created by the browser installer (`/install/`, delete the folder afterwards) or comes from your migrated data.
 - A migrated legacy `master` account is forced to choose a new password on first login. Change any temporary password.
 - Never commit `api/config.local.php` or SQL dumps that contain real data.

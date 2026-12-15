@@ -4,7 +4,7 @@ import API from "../api";
 import { useTheme } from "../theme";
 
 const icon = (d) => (
-  <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+  <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
     <path d={d} strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
@@ -60,8 +60,8 @@ export default function Layout({ user }) {
 
   const sidebar = (
     <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center gap-2 px-5 text-lg font-bold tracking-tight">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-sm text-white">DP</span>
+      <div className="flex h-16 items-center gap-2 px-5 text-lg font-semibold">
+        <img src="logo192.png" alt="" className="h-8 w-8" />
         DP Invoices
       </div>
       <nav aria-label="Main" className="flex-1 space-y-1 overflow-y-auto px-3 py-2">
@@ -85,7 +85,7 @@ export default function Layout({ user }) {
       </nav>
       <div className="space-y-1 border-t border-slate-200 px-3 py-3 dark:border-slate-800">
         <div className="truncate px-3 pb-1 text-xs text-slate-500 dark:text-slate-400">
-          Signed in as <span className="font-semibold">{user?.username}</span>
+          Signed in as <span className="font-medium">{user?.username}</span>
         </div>
         <ThemeToggle />
         <button type="button" onClick={logout} className="btn-ghost w-full justify-start gap-3 px-3">
@@ -119,7 +119,7 @@ export default function Layout({ user }) {
         >
           {icon("M4 6h16M4 12h16M4 18h16")}
         </button>
-        <span className="font-bold">DP Invoices</span>
+        <span className="font-medium">DP Invoices</span>
       </header>
 
       {open && (

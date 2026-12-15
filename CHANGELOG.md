@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.1.0
+
+### Security
+- Changing a password signs out the user's other sessions. Role changes and deleted accounts take effect on the next request.
+- Sessions end after 8 hours without activity.
+- Admins can reset a user's password from the Users page.
+- Failed logins are also limited per IP address, and login timing no longer reveals which usernames exist.
+- Security headers on the API and the app, and HTTPS by default on the live site.
+- CSV files made in the browser neutralise spreadsheet formulas, as the API already did.
+- Updated axios, react-router and other packages with known vulnerabilities.
+
+### Fixed
+- Clients with invoices can no longer be deleted. Before, their invoices silently lost the client.
+- Deleting an invoice no longer causes the next one to reuse an existing invoice number.
+- The daily CME rate refreshes every day instead of only on the first visit.
+
+### Changed
+- UI polish: the DP logo, one icon size, quieter status markers, and a chart that highlights the current month.
+
 ## 2.0.0
 
 Migrated from Electron/Node/Express/SQLite to PHP/MySQL for shared hosting.

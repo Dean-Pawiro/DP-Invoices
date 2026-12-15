@@ -57,7 +57,7 @@ function App() {
           <Route path="/invoices" element={<Invoices />} />
           <Route path="/InvoiceEdit/:id" element={<InvoiceEdit />} />
           <Route path="/invoice/:id/preview" element={<InvoicePreview />} />
-          {user.role === "admin" && <Route path="/users" element={<Users />} />}
+          {user.role === "admin" && <Route path="/users" element={<Users user={user} />} />}
           <Route path="/settings" element={<Settings user={user} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

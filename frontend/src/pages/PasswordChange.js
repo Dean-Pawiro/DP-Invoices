@@ -83,7 +83,7 @@ export default function PasswordChange({ username, onComplete }) {
           />
         </Field>
         <button type="submit" className="btn-primary w-full" disabled={saving}>
-          {saving ? "Saving..." : "Save and continue"}
+          {saving ? "Saving…" : "Save and continue"}
         </button>
       </form>
     </AuthShell>

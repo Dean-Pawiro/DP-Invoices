@@ -7,7 +7,7 @@ export function PageHeader({ title, subtitle, children }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+        <h1 className="text-2xl font-semibold">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
@@ -16,34 +16,34 @@ export function PageHeader({ title, subtitle, children }) {
 }
 
 export function Skeleton({ className = "" }) {
-  return <div aria-hidden="true" className={`animate-pulse rounded-md bg-slate-200 dark:bg-slate-800 ${className}`} />;
+  return <div aria-hidden="true" className={`animate-pulse rounded-md motion-reduce:animate-none bg-slate-200 dark:bg-slate-800 ${className}`} />;
 }
 
 export function EmptyState({ title, message, children }) {
   return (
     <div className="flex flex-col items-center px-6 py-12 text-center">
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-xl text-slate-400 dark:bg-slate-800">
-        ∅
-      </div>
-      <h3 className="font-semibold">{title}</h3>
+      <h3 className="font-medium">{title}</h3>
       {message && <p className="mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">{message}</p>}
       {children && <div className="mt-4">{children}</div>}
     </div>
   );
 }
 
-const BADGES = {
-  Paid: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300",
-  Unpaid: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300",
-  Advance: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300",
+const STATUS_DOTS = {
+  Paid: "bg-emerald-600 dark:bg-emerald-400",
+  Unpaid: "bg-red-600 dark:bg-red-400",
+  Advance: "bg-amber-500 dark:bg-amber-400",
 };
+
+export function StatusDot({ status }) {
+  return <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOTS[status] || STATUS_DOTS.Unpaid}`} />;
+}
 
 export function StatusBadge({ status }) {
   const label = status || "Unpaid";
   return (
-    <span
-      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${BADGES[label] || BADGES.Unpaid}`}
-    >
+    <span className="inline-flex items-center gap-2 text-sm">
+      <StatusDot status={label} />
       {label}
     </span>
   );
@@ -147,7 +147,7 @@ export function ConfirmDialog({ open, title, message, confirmLabel = "Confirm", 
             Cancel
           </button>
           <button type="button" className={danger ? "btn-danger" : "btn-primary"} onClick={onConfirm} disabled={busy}>
-            {busy ? "Working..." : confirmLabel}
+            {busy ? "Working…" : confirmLabel}
           </button>
         </>
       }
@@ -158,24 +158,29 @@ export function ConfirmDialog({ open, title, message, confirmLabel = "Confirm", 
 }
 
 export const Icon = {
+  plus: (
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  ),
   eye: (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
       <circle cx="12" cy="12" r="3" />
     </svg>
   ),
   download: (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 21h16" />
     </svg>
   ),
   edit: (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" />
     </svg>
   ),
   trash: (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" />
     </svg>
   ),

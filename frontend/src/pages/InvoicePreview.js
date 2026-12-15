@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import API, { apiUrl, errorMessage } from "../api";
+import { downloadInvoicePdf } from "../download";
 import { useToast } from "../components/Toast";
 import { Alert, PageHeader, Skeleton, StatusBadge } from "../components/ui";
 
@@ -21,20 +22,9 @@ export default function InvoicePreview() {
   const downloadPdf = async () => {
     try {
       setDownloading(true);
-      const response = await API.get(`/api/invoices/${id}/pdf/${encodeURIComponent(invoice.invoice_number || id)}`, {
-        responseType: "blob",
-      });
-      const url = URL.createObjectURL(new Blob([response.data], { type: "application/pdf" }));
-      const link = document.createElement("a");
-      link.href = url;
-      const clean = String(invoice.invoice_number || id).replace(/^Invoice-/, "");
-      link.download = `invoice-${clean}${invoice.status ? `-${invoice.status}` : ""}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      await downloadInvoicePdf(API, invoice);
     } catch (err) {
-      notify("Failed to download PDF", "error");
+      notify(`Failed to download PDF: ${err.message}`, "error");
     } finally {
       setDownloading(false);
     }
@@ -53,7 +43,7 @@ export default function InvoicePreview() {
 
   return (
     <div>
-      <PageHeader title={invoice ? `Invoice ${invoice.invoice_number}` : "Invoice"} subtitle={invoice ? invoice.project : ""}>
+      <PageHeader title={invoice?.invoice_number || "Invoice"} subtitle={invoice ? invoice.project : ""}>
         {invoice && <StatusBadge status={invoice.status} />}
         <Link to="/invoices" className="btn-secondary">
           All invoices
@@ -65,7 +55,7 @@ export default function InvoicePreview() {
           Open / print
         </a>
         <button type="button" className="btn-primary" onClick={downloadPdf} disabled={!invoice || downloading}>
-          {downloading ? "Preparing..." : "Download PDF"}
+          {downloading ? "Preparing…" : "Download PDF"}
         </button>
       </PageHeader>
 

@@ -17,7 +17,7 @@ export default function InvoiceCreate() {
 
   return (
     <div>
-      <PageHeader title="New invoice" subtitle="Fill in the details; totals update as you type." />
+      <PageHeader title="New invoice" subtitle="Totals update as you type" />
       <InvoiceForm mode="create" initial={{}} submitLabel="Create invoice" onSubmit={handleSubmit} cancelTo="/invoices" />
     </div>
   );

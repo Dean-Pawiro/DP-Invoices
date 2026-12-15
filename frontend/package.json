@@ -1,6 +1,6 @@
 {
   "name": "dp-invoices-frontend",
-  "version": "0.1.0",
+  "version": "2.1.0",
   "homepage": ".",
   "private": true,
   "proxy": "http://localhost:5000",
@@ -12,8 +12,7 @@
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-router-dom": "^7.13.0",
-    "react-scripts": "5.0.1",
-    "web-vitals": "^2.1.4"
+    "react-scripts": "5.0.1"
   },
   "scripts": {
     "start": "react-scripts start",

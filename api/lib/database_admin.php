@@ -232,7 +232,7 @@ function executeRestore(array $statements): void
 
 function saveSafetyBackup(): string
 {
-    $name = 'pre-restore-' .     gmdate('Ymd-His') . '-' . bin2hex(random_bytes(2)) . '.sql';
+    $name = 'pre-restore-' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(2)) . '.sql';
     $path = backupDirectory() . DIRECTORY_SEPARATOR . $name;
     $handle = fopen($path, 'wb');
     writeDatabaseDump($handle);

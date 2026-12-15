@@ -20,11 +20,10 @@ function startAppSession(): void
     ini_set('session.use_only_cookies', '1');
     ini_set('session.cookie_httponly', '1');
     ini_set('session.cookie_samesite', 'Lax');
-    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
     session_set_cookie_params([
         'lifetime' => 0,
         'path' => '/',
-        'secure' => $isHttps,
+        'secure' => isHttps(),
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
@@ -33,29 +32,56 @@ function startAppSession(): void
     }
 }
 
-function currentUser(bool $refresh = false): ?array
+/** Changes whenever the password does, so old sessions stop matching. */
+function passwordFingerprint(string $passwordHash): string
+{
+    return hash_hmac('sha256', $passwordHash, $GLOBALS['app_config']['app_secret']);
+}
+
+function beginUserSession(int $userId, string $passwordHash): void
+{
+    if (!session_regenerate_id(true)) {
+        throw new RuntimeException('Unable to regenerate session ID');
+    }
+    $_SESSION = [
+        'user_id' => $userId,
+        'password_fingerprint' => passwordFingerprint($passwordHash),
+        'last_seen' => time(),
+    ];
+}
+
+/** Reads the user from the database on every request, so role and password changes apply at once. */
+function currentUser(): ?array
 {
     $userId = $_SESSION['user_id'] ?? null;
     if (!$userId) {
         return null;
     }
-    if (!$refresh && isset($_SESSION['user']) && is_array($_SESSION['user'])) {
-        return $_SESSION['user'];
-    }
-
-    $statement = database()->prepare(
-        'SELECT id, username, role, must_change_password FROM users WHERE id = ?'
-    );
-    $statement->execute([(int)$userId]);
-    $user = $statement->fetch();
-    if (!$user) {
+    $idle = time() - (int)($_SESSION['last_seen'] ?? 0);
+    if ($idle > $GLOBALS['app_config']['session_idle_seconds']) {
         $_SESSION = [];
         return null;
     }
-    $user['id'] = (int)$user['id'];
-    $user['must_change_password'] = (bool)$user['must_change_password'];
-    $_SESSION['user'] = $user;
-    return $user;
+
+    $statement = database()->prepare(
+        'SELECT id, username, role, must_change_password, password_hash FROM users WHERE id = ?'
+    );
+    $statement->execute([(int)$userId]);
+    $user = $statement->fetch();
+    if (!$user || !hash_equals(
+        passwordFingerprint($user['password_hash']),
+        (string)($_SESSION['password_fingerprint'] ?? '')
+    )) {
+        $_SESSION = [];
+        return null;
+    }
+    $_SESSION['last_seen'] = time();
+    return [
+        'id' => (int)$user['id'],
+        'username' => $user['username'],
+        'role' => $user['role'],
+        'must_change_password' => (bool)$user['must_change_password'],
+    ];
 }
 
 function requireAuth(bool $allowPasswordChange = false): array
@@ -138,9 +164,17 @@ function loginThrottleKey(string $username): string
     return hash_hmac('sha256', strtolower($username) . '|' . $ip, $GLOBALS['app_config']['app_secret']);
 }
 
-function loginThrottleStatus(string $key): int
+function loginIpThrottleKey(): string
 {
-    return withLoginThrottle(static function (array &$data) use ($key): int {
+    $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+    // A separate HMAC key, so no username can produce the same value.
+    return hash_hmac('sha256', $ip, $GLOBALS['app_config']['app_secret'] . '|ip');
+}
+
+/** Returns the seconds to wait, or 0 when another attempt is allowed. */
+function loginThrottleStatus(string $key, int $limit): int
+{
+    return withLoginThrottle(static function (array &$data) use ($key, $limit): int {
         $now = time();
         foreach ($data as $storedKey => $entry) {
             if (!is_array($entry)
@@ -152,7 +186,7 @@ function loginThrottleStatus(string $key): int
         if (!is_array($entry)) {
             return 0;
         }
-        if ((int)($entry['attempts'] ?? 0) >= $GLOBALS['app_config']['login_attempt_limit']) {
+        if ((int)($entry['attempts'] ?? 0) >= $limit) {
             return max(1, $GLOBALS['app_config']['login_window_seconds'] - ($now - (int)$entry['started_at']));
         }
         return 0;

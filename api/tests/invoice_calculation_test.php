@@ -41,4 +41,8 @@ try {
     assertSameValue(400, $error->status, 'Invalid status HTTP status');
 }
 
+foreach ([0 => 'A', 25 => 'Z', 26 => 'AA', 701 => 'ZZ', 702 => 'AAA'] as $sequence => $letters) {
+    assertSameValue($letters, sequenceLetters($sequence), "Letters for sequence $sequence");
+}
+
 echo "Invoice calculations passed.\n";

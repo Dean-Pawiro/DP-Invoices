@@ -1,68 +1,30 @@
-# Node
+# Dependencies
 node_modules/
-npm-debug.log
-yarn-debug.log
-yarn-error.log
-.env
-.env.*
-.DS_Store
-
-# Ignore frontend build and node_modules
-frontend/build/
-frontend/node_modules/
-frontend/.env
-
-# Ignore resources (portable/production artifacts)
-resources/
-
-# Ignore uploads (user files)
-uploads/
-
-# Ignore VSCode settings
-.vscode/
-
-# Ignore OS files
-Thumbs.db
-Desktop.ini
-
-# Ignore Chromium binaries
-backend/.local-chromium/
-
-# Electron
-/dist/
-/build/
-*.log
-*.tsbuildinfo
-
-# Chromium binaries
-backend/.local-chromium/
-
-# React
-frontend/build/
-frontend/node_modules/
-frontend/.env
-
-# VSCode
-.vscode/
-
-# OS
-Thumbs.db
-Desktop.ini
-
-# Misc
-uploads/
-resources/
-
-# PHP dependencies (restore with composer install in api/)
 /api/vendor/
 
-# SQL exports containing user data
-/database/data.sql
-/database/dp_invoices_full.sql
+# Build output
+/dist/
+/build/
+/frontend/build/
+*.tsbuildinfo
 
-# Database backups
-/storage/backups/
+# Logs
+*.log
 
-# Deployment config with real credentials
+# Secrets and local settings
+.env
+.env.*
 /api/config.local.php
 
+# Private data: SQL exports, database backups, the legacy SQLite file, uploads
+/database/data.sql
+/database/dp_invoices_full.sql
+/storage/backups/
+resources/
+uploads/
+
+# Editors and operating systems
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini

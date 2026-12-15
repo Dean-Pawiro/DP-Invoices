@@ -18,5 +18,9 @@ return array_replace_recursive([
     'debug' => filter_var(getenv('APP_DEBUG') ?: '0', FILTER_VALIDATE_BOOLEAN),
     'session_name' => 'dp_invoices_session',
     'login_attempt_limit' => 5,
+    // Failed logins allowed from one IP address across all usernames.
+    'login_ip_attempt_limit' => 20,
     'login_window_seconds' => 900,
+    // Signed-in users are logged out after this long without a request.
+    'session_idle_seconds' => 28800,
 ], is_array($local) ? $local : []);

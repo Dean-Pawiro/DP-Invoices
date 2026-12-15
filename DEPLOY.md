@@ -36,16 +36,21 @@ Choose one setup path:
 
 The app must live at the root of a domain or subdomain (for example `https://invoices.example.com`), not in a subfolder.
 
+## Step 4: Turn on HTTPS
 
-## Step 4A: Fresh start with the installer
+hPanel -> **Security -> SSL** and install the free certificate for your domain. Do this before the next step, because the installer asks for your database and admin passwords.
+
+The app redirects every visit to `https://`. If the browser shows a certificate warning, wait until hPanel says the certificate is active.
+
+## Step 5A: Fresh start with the installer
 
 1. Open `https://your-domain/install/`.
 2. Fill in the database host, name, user and password from Step 1, then choose an admin username and a password of at least 8 characters.
 3. Click **Install**. It creates the tables, your admin user and `api/config.local.php` (with a random secret).
 4. **Delete the `install` folder** in File Manager. The installer refuses to run a second time, but it should not stay on the server.
-5. Go to Step 5.
+5. Go to Step 6.
 
-## Step 4B: Bring your existing data
+## Step 5B: Bring your existing data
 
 1. hPanel -> **Databases -> phpMyAdmin** -> open your database -> **Import**.
 2. Choose `dp_invoices_full.sql` and import it. If the file is too large, ask Hostinger support to raise the limit, or split it.
@@ -54,19 +59,7 @@ The app must live at the root of a domain or subdomain (for example `https://inv
    - `app_secret`: a long random string of at least 32 characters.
    - `debug`: keep `false`.
 4. Delete the whole `install` folder. The installer cannot be used with an already-filled database anyway.
-5. Your old logins keep working. The legacy `master` account is forced to choose a new password on its first login.
-
-## Step 5: Turn on HTTPS
-
-1. hPanel -> **Security -> SSL** and install the free certificate for your domain.
-2. In `public_html/.htaccess`, remove the `#` from the three lines under `Force HTTPS`:
-
-   ```
-   RewriteCond %{HTTPS} off
-   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
-   ```
-
-   Keep `RewriteEngine On` above them.
+5. Your old logins keep working. **Log in as `master` right away and choose a new password.** The old default password is in this project's public history, so until you change it anyone who finds the site can log in and take over the admin account.
 
 ## Step 6: First login and smoke test
 
@@ -93,10 +86,12 @@ The app must live at the root of a domain or subdomain (for example `https://inv
 
 ## Updating the app later
 
+From version 2.1.0 the app always redirects to HTTPS, so make sure your SSL certificate is active before you update. Everyone has to log in again once.
+
 1. Back up the database first.
 2. Build a new `public_html.zip`.
 3. Upload and extract it over the old files. Do **not** delete `api/config.local.php` and `storage/`, because they hold your settings and backups. The zip does not contain `config.local.php`, so extracting does not overwrite it.
-4. Do not re-upload the `install` folder.
+4. Delete the `install` folder that the zip brings along.
 
 ## Troubleshooting
 
@@ -108,13 +103,14 @@ The app must live at the root of a domain or subdomain (for example `https://inv
 | **404 on `/api/...`** | `.htaccess` is missing or hidden files were not extracted. Show hidden files and check that `public_html/.htaccess` exists. The app also needs `mod_rewrite`, which Hostinger enables by default. |
 | **404 after refreshing a page** | The app uses `#` in its page addresses (for example `/#/invoices`), so this should not happen. If it does, you are probably running it from a subfolder. Move it to the domain root. |
 | **Login keeps returning to the login page** | HTTPS is half-configured. Make sure you open the site through the same `https://` address every time, and that SSL is active. |
-| **"Too many attempts" at login** | Five failed logins lock the user and IP for 15 minutes. Wait and retry. |
+| **"Too many attempts" at login** | Five failed logins for one username, or 20 from one IP address, block that IP for 15 minutes. Wait and retry. |
 | **PDF download fails or the PDF looks wrong** | Check that `gd`, `mbstring` and `fileinfo` are enabled, then raise PHP `memory_limit` to at least 256M. |
 | **PDF is missing special characters** | The PDF uses built-in fonts. Characters outside Western European text may not display. |
 | **Import says the file is too large or fails** | Raise `upload_max_filesize` and `post_max_size` (Step 2), or restore through phpMyAdmin instead. |
 | **Installer says "already installed"** | `api/config.local.php` already exists. Delete the `install` folder. To reinstall from scratch, delete `config.local.php` and use an empty database. |
-| **Installer cannot write the config** | The `api` folder is not writable. In File Manager, set its permissions to 755 (or 775), or create `config.local.php` by hand as in Step 4B. |
-| **Forgot the admin password** | In phpMyAdmin, open the `users` table and delete the admin row, or ask for a hash to be set. It is simplest to restore from a backup and create a new admin. |
+| **Installer cannot write the config** | The `api` folder is not writable. In File Manager, set its permissions to 755 (or 775), or create `config.local.php` by hand as in Step 5B. |
+| **A user forgot their password** | An admin can set a temporary one under **Users -> Reset password**. |
+| **Forgot the only admin password** | On any computer with PHP, run `php -r "echo password_hash('a-temporary-password', PASSWORD_DEFAULT);"`. In phpMyAdmin, open the `users` table, paste the result into the admin's `password_hash` and set `must_change_password` to 1. Do not delete the admin row: that also deletes the admin's clients and invoices. |
 
 ## Building the zip (on your computer)
 

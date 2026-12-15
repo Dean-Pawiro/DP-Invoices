@@ -21,6 +21,21 @@ function jsonResponse(array|object $body, int $status = 200): never
     exit;
 }
 
+function isHttps(): bool
+{
+    return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+}
+
+/** Headers for every API response. The invoice preview replaces the CSP with its own. */
+function sendSecurityHeaders(): void
+{
+    header_remove('X-Powered-By');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: same-origin');
+    header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
+}
+
 function fail(int $status, string $message, array $details = []): never
 {
     throw new ApiException($status, $message, $details);
@@ -143,7 +158,7 @@ function ensureSameOriginForMutation(): void
     $originHost = parse_url($origin, PHP_URL_HOST);
     $originScheme = parse_url($origin, PHP_URL_SCHEME);
     $originPort = parse_url($origin, PHP_URL_PORT);
-    $requestScheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $requestScheme = isHttps() ? 'https' : 'http';
     $request = parse_url('//' . ($_SERVER['HTTP_HOST'] ?? ''));
     $requestHost = $request['host'] ?? null;
     $requestPort = $request['port'] ?? null;

@@ -36,7 +36,7 @@ export default function Company() {
   if (loading) {
     return (
       <div>
-        <PageHeader title="Company" subtitle="Shown on your invoices." />
+        <PageHeader title="Company" subtitle="These details appear on every invoice" />
         <div className="card space-y-4 p-6">
           {[0, 1, 2, 3].map((n) => (
             <Skeleton key={n} className="h-10 w-full" />
@@ -48,15 +48,15 @@ export default function Company() {
 
   return (
     <form onSubmit={handleSubmit}>
-      <PageHeader title="Company" subtitle="These details appear on every invoice you create.">
+      <PageHeader title="Company" subtitle="These details appear on every invoice">
         <button type="submit" className="btn-primary" disabled={saving}>
-          {saving ? "Saving..." : "Save changes"}
+          {saving ? "Saving…" : "Save changes"}
         </button>
       </PageHeader>
 
       <div className="space-y-6">
         <section className="card p-6" aria-labelledby="co-info">
-          <h2 id="co-info" className="mb-4 font-semibold">
+          <h2 id="co-info" className="mb-4 font-medium">
             Company information
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -76,7 +76,7 @@ export default function Company() {
         </section>
 
         <section className="card p-6" aria-labelledby="co-bank">
-          <h2 id="co-bank" className="mb-4 font-semibold">
+          <h2 id="co-bank" className="mb-4 font-medium">
             Bank details
           </h2>
           <div className="grid gap-4 md:grid-cols-2">

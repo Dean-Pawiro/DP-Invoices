@@ -23,7 +23,7 @@ function formatDisplayQuantity(string $quantity): string
 }
 
 // Table-based layout so the same markup works in browsers and in Dompdf (no flexbox).
-function buildInvoiceHtml(array $data, bool $forPdf): string
+function buildInvoiceHtml(array $data, bool $forPdf, string $nonce = ''): string
 {
     $invoice = $data['invoice'];
     $company = $data['company'];
@@ -61,7 +61,7 @@ function buildInvoiceHtml(array $data, bool $forPdf): string
         . '</title><style>' . $css . '</style></head><body>';
     $html .= '<main>';
     if (!$forPdf) {
-        $html .= '<button onclick="window.print()">Print</button>';
+        $html .= '<button id="print" type="button">Print</button>';
     }
     $html .= '<table><tr><td><h1>Invoice</h1></td><td class="due">Invoice Due<br>'
         . $money($amounts['total_cents']) . '</td></tr></table>';
@@ -113,6 +113,10 @@ function buildInvoiceHtml(array $data, bool $forPdf): string
         $html .= '<div class="note">A 50% upfront deposit is required before project commencement.</div>';
     }
     $html .= '</main>';
+    if (!$forPdf) {
+        $html .= '<script nonce="' . htmlEscape($nonce)
+            . '">document.getElementById("print").addEventListener("click",()=>window.print())</script>';
+    }
     if ($forPdf) {
         $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="700" height="1000" viewBox="0 0 700 1000">'
             . '<text x="350" y="560" font-family="DejaVu Sans" font-weight="bold" font-size="170" fill="#ebedf1" '
@@ -131,7 +135,12 @@ function renderInvoicePreview(int $userId, int $invoiceId): never
     $data = loadInvoiceRenderData($userId, $invoiceId);
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: no-store');
-    echo buildInvoiceHtml($data, false);
+    $nonce = bin2hex(random_bytes(16));
+    // The React dev server runs on another port and shows this page in an iframe.
+    $local = preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/', $_SERVER['HTTP_HOST'] ?? '');
+    header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-$nonce'; "
+        . "base-uri 'none'; form-action 'none'; frame-ancestors 'self'" . ($local ? ' http://localhost:3000' : ''));
+    echo buildInvoiceHtml($data, false, $nonce);
     exit;
 }
 

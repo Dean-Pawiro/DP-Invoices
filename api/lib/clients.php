@@ -71,6 +71,11 @@ function updateClient(int $userId, int $clientId, array $data): never
 function deleteClient(int $userId, int $clientId): never
 {
     getClient($userId, $clientId);
+    $invoices = database()->prepare('SELECT COUNT(*) FROM invoices WHERE client_id = ? AND user_id = ?');
+    $invoices->execute([$clientId, $userId]);
+    if ((int)$invoices->fetchColumn() > 0) {
+        fail(409, 'This client has invoices and cannot be deleted');
+    }
     $statement = database()->prepare('DELETE FROM clients WHERE id = ? AND user_id = ?');
     $statement->execute([$clientId, $userId]);
     jsonResponse(['success' => true]);

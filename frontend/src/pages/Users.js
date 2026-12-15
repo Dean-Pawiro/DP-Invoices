@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
 import API, { errorMessage } from "../api";
 import { useToast } from "../components/Toast";
-import { Alert, EmptyState, Field, PageHeader, Skeleton } from "../components/ui";
+import { Alert, EmptyState, Field, Modal, PageHeader, Skeleton } from "../components/ui";
 
-export default function Users() {
+export default function Users({ user: currentUser }) {
   const { notify } = useToast();
   const [users, setUsers] = useState([]);
   const [username, setUsername] = useState("");
@@ -11,6 +11,9 @@ export default function Users() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [resetting, setResetting] = useState(null);
+  const [resetPassword, setResetPassword] = useState("");
+  const [resetError, setResetError] = useState("");
 
   const fetchUsers = useCallback(async () => {
     try {
@@ -44,12 +47,33 @@ export default function Users() {
     }
   };
 
+  const openReset = (user) => {
+    setResetPassword("");
+    setResetError("");
+    setResetting(user);
+  };
+
+  const handleReset = async (event) => {
+    event.preventDefault();
+    try {
+      setSaving(true);
+      await API.post(`/api/auth/users/${resetting.id}/reset-password`, { password: resetPassword });
+      notify(`Password reset for ${resetting.username}`);
+      setResetting(null);
+      await fetchUsers();
+    } catch (requestError) {
+      setResetError(errorMessage(requestError, "Failed to reset password"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div>
-      <PageHeader title="Users" subtitle="New users are asked to change their password when they first sign in." />
+      <PageHeader title="Users" subtitle="New users choose their own password when they first sign in" />
 
       <section className="card mb-6 p-6" aria-labelledby="new-user">
-        <h2 id="new-user" className="mb-4 font-semibold">
+        <h2 id="new-user" className="mb-4 font-medium">
           Create user
         </h2>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -63,7 +87,7 @@ export default function Users() {
             </Field>
           </div>
           <button type="submit" className="btn-primary" disabled={saving}>
-            {saving ? "Creating..." : "Create user"}
+            {saving ? "Creating…" : "Create user"}
           </button>
         </form>
       </section>
@@ -86,6 +110,7 @@ export default function Users() {
                   <th scope="col" className="th">Role</th>
                   <th scope="col" className="th">Password change</th>
                   <th scope="col" className="th hidden sm:table-cell">Created</th>
+                  <th scope="col" className="th text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -94,7 +119,14 @@ export default function Users() {
                     <td className="td font-medium">{user.username}</td>
                     <td className="td capitalize">{user.role}</td>
                     <td className="td">{user.must_change_password ? "Required" : "Complete"}</td>
-                    <td className="td hidden sm:table-cell">{user.created_at || ""}</td>
+                    <td className="td hidden sm:table-cell">{String(user.created_at || "").slice(0, 10)}</td>
+                    <td className="td text-right">
+                      {user.id !== currentUser.id && (
+                        <button type="button" className="btn-secondary px-3 py-1" onClick={() => openReset(user)} aria-label={`Reset password for ${user.username}`}>
+                          Reset password
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -102,6 +134,31 @@ export default function Users() {
           </div>
         )}
       </section>
+
+      <Modal
+        open={Boolean(resetting)}
+        title={`Reset password for ${resetting?.username || ""}`}
+        onClose={() => !saving && setResetting(null)}
+        footer={
+          <>
+            <button type="button" className="btn-secondary" onClick={() => setResetting(null)} disabled={saving}>
+              Cancel
+            </button>
+            <button type="submit" form="reset-form" className="btn-primary" disabled={saving}>
+              {saving ? "Saving…" : "Reset password"}
+            </button>
+          </>
+        }
+      >
+        <form id="reset-form" onSubmit={handleReset} className="space-y-4">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            This signs them out everywhere. They choose a new password at their next sign-in.
+          </p>
+          <Field label="Temporary password (min. 8 characters)" htmlFor="rp-password" error={resetError}>
+            <input id="rp-password" type="password" className="field" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} autoComplete="new-password" minLength={8} required />
+          </Field>
+        </form>
+      </Modal>
     </div>
   );
 }

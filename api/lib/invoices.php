@@ -107,12 +107,24 @@ function generateInvoiceNumber(int $userId, string $invoiceDate): string
     );
     $statement->execute([$userId, $invoiceDate]);
     $sequence = (int)$statement->fetchColumn();
+    $taken = database()->prepare('SELECT COUNT(*) FROM invoices WHERE user_id = ? AND invoice_number = ?');
+    // After a deletion the count points at a number that is still in use, so move on to a free one.
+    do {
+        $number = 'Invoice-' . date('ymd', strtotime($invoiceDate)) . sequenceLetters($sequence++);
+        $taken->execute([$userId, $number]);
+    } while ((int)$taken->fetchColumn() > 0);
+    return $number;
+}
+
+/** 0 => A, 25 => Z, 26 => AA. */
+function sequenceLetters(int $sequence): string
+{
     $letters = '';
     do {
         $letters = chr(65 + ($sequence % 26)) . $letters;
         $sequence = intdiv($sequence, 26) - 1;
     } while ($sequence >= 0);
-    return 'Invoice-' . date('ymd', strtotime($invoiceDate)) . $letters;
+    return $letters;
 }
 
 function assertOwnedClient(PDO $connection, int $userId, ?int $clientId): void

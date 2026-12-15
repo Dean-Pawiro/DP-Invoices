@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import API, { errorMessage } from "../api";
+import { downloadBlob, today } from "../download";
 import { useToast } from "../components/Toast";
 import { Alert, ConfirmDialog, Field, PageHeader } from "../components/ui";
 import { useTheme } from "../theme";
@@ -47,11 +48,11 @@ function AccountTab() {
 
   return (
     <section className="card max-w-xl p-6" aria-labelledby="acct">
-      <h2 id="acct" className="mb-1 font-semibold">
+      <h2 id="acct" className="mb-1 font-medium">
         Account
       </h2>
       <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">
-        Enter your current password to change your username or password.
+        Enter your current password to change your username or password. A new password signs you out on every other device.
       </p>
       <form onSubmit={handleSave} className="space-y-4">
         {error && <Alert>{error}</Alert>}
@@ -70,7 +71,7 @@ function AccountTab() {
           </Field>
         </div>
         <button type="submit" className="btn-primary" disabled={loading || saving}>
-          {saving ? "Saving..." : "Save"}
+          {saving ? "Saving…" : "Save"}
         </button>
       </form>
     </section>
@@ -82,13 +83,13 @@ function AppearanceTab() {
   const dark = theme === "dark";
   return (
     <section className="card max-w-xl p-6" aria-labelledby="appearance">
-      <h2 id="appearance" className="mb-4 font-semibold">
+      <h2 id="appearance" className="mb-4 font-medium">
         Appearance
       </h2>
       <div className="flex items-center justify-between gap-4">
         <div>
           <div className="text-sm font-medium">Dark mode</div>
-          <div className="text-sm text-slate-500 dark:text-slate-400">Reduce glare with a darker color scheme.</div>
+          <div className="text-sm text-slate-500 dark:text-slate-400">Saved in this browser</div>
         </div>
         <button
           type="button"
@@ -144,14 +145,7 @@ function DataTab() {
     try {
       setBusy("export");
       const response = await API.get("/api/database/export", { responseType: "blob" });
-      const url = URL.createObjectURL(new Blob([response.data], { type: "application/sql" }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `dp-invoices-backup-${new Date().toISOString().split("T")[0]}.sql`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      downloadBlob(new Blob([response.data], { type: "application/sql" }), `dp-invoices-backup-${today()}.sql`);
       notify("Backup downloaded");
     } catch (err) {
       notify("Failed to export database", "error");
@@ -174,7 +168,7 @@ function DataTab() {
     }
     setConfirm({
       title: "Replace all data?",
-      message: `Importing "${file.name}" replaces ALL current data. A safety backup of the current data is saved first.`,
+      message: `Importing "${file.name}" replaces all current data. A safety backup of the current data is saved first.`,
       label: "Import",
       run: async () => {
         const formData = new FormData();
@@ -222,23 +216,18 @@ function DataTab() {
       <section className="card p-6" aria-labelledby="db-status">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 id="db-status" className="font-semibold">
+            <h2 id="db-status" className="font-medium">
               Database status
             </h2>
             {status.path && <p className="text-sm text-slate-500 dark:text-slate-400">{status.path}</p>}
           </div>
           <div className="flex items-center gap-3">
-            <span
-              role="status"
-              className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                status.loading
-                  ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                  : status.ok
-                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
-                  : "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300"
-              }`}
-            >
-              {status.loading ? "Checking..." : status.ok ? "Connected" : "Offline"}
+            <span role="status" className="inline-flex items-center gap-2 text-sm">
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 rounded-full ${status.loading ? "bg-slate-400" : status.ok ? "bg-emerald-600 dark:bg-emerald-400" : "bg-red-600 dark:bg-red-400"}`}
+              />
+              {status.loading ? "Checking…" : status.ok ? "Connected" : "Offline"}
             </span>
             <button type="button" className="btn-secondary px-3 py-1" onClick={checkStatus} disabled={status.loading}>
               Refresh
@@ -251,7 +240,7 @@ function DataTab() {
             {Object.entries(status.tables).map(([name, count]) => (
               <div key={name} className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800">
                 <dt className="text-xs capitalize text-slate-500 dark:text-slate-400">{name.replace("_", " ")}</dt>
-                <dd className="font-semibold tabular-nums">{count}</dd>
+                <dd className="font-medium tabular-nums">{count}</dd>
               </div>
             ))}
           </dl>
@@ -260,7 +249,7 @@ function DataTab() {
       </section>
 
       <section className="card p-6" aria-labelledby="db-export">
-        <h2 id="db-export" className="font-semibold">
+        <h2 id="db-export" className="font-medium">
           Export and import
         </h2>
         <p className="mb-4 mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -268,17 +257,17 @@ function DataTab() {
         </p>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn-primary" onClick={handleExport} disabled={busy === "export"}>
-            {busy === "export" ? "Exporting..." : "Export database"}
+            {busy === "export" ? "Exporting…" : "Export database"}
           </button>
           <button type="button" className="btn-secondary" onClick={() => fileInput.current?.click()}>
-            Import database...
+            Import database…
           </button>
           <input ref={fileInput} type="file" accept=".sql" className="sr-only" tabIndex={-1} onChange={handleFilePicked} aria-label="Choose .sql backup file" />
         </div>
       </section>
 
       <section className="card p-6" aria-labelledby="db-backups">
-        <h2 id="db-backups" className="font-semibold">
+        <h2 id="db-backups" className="font-medium">
           Server backups
         </h2>
         <p className="mb-4 mt-1 text-sm text-slate-500 dark:text-slate-400">

@@ -48,7 +48,7 @@ export default function InvoiceEdit() {
 
   return (
     <div>
-      <PageHeader title={`Edit invoice ${invoice.invoice_number || ""}`}>
+      <PageHeader title={`Edit ${invoice.invoice_number || "invoice"}`}>
         <Link to={`/invoice/${id}/preview`} className="btn-secondary">
           Preview
         </Link>

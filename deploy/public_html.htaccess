@@ -8,9 +8,11 @@ DirectoryIndex index.html index.php
 <IfModule mod_rewrite.c>
   RewriteEngine On
 
-  # Force HTTPS on the live site (leave commented out for localhost).
-  #RewriteCond %{HTTPS} off
-  #RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+  # Force HTTPS everywhere except on a local test server.
+  RewriteCond %{HTTPS} off
+  RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+  RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$ [NC]
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
   # Private folders and PHP internals are never served directly.
   RewriteRule ^(storage|database)(/|$) - [F,L]
@@ -20,4 +22,15 @@ DirectoryIndex index.html index.php
   # Everything under /api goes to the PHP router.
   RewriteCond %{REQUEST_URI} !^/api/index\.php$
   RewriteRule ^api(/.*)?$ api/index.php [L]
+</IfModule>
+
+# The API sends its own Content-Security-Policy, so this one is only for the app page.
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set X-Frame-Options "SAMEORIGIN"
+  Header set Referrer-Policy "same-origin"
+  Header set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+  <FilesMatch "\.html$">
+    Header set Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+  </FilesMatch>
 </IfModule>

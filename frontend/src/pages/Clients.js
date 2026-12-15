@@ -1,15 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import API, { errorMessage } from "../api";
+import { downloadCsv, today } from "../download";
 import { useToast } from "../components/Toast";
 import { ConfirmDialog, EmptyState, Field, Icon, Modal, PageHeader, Skeleton } from "../components/ui";
 
 const EMPTY = { contact_person: "", company_name: "", email: "", phone: "", address: "" };
-
-const escapeCsvValue = (value) => {
-  if (value === null || value === undefined) return "";
-  const text = String(value);
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-};
 
 export default function Clients() {
   const { notify } = useToast();
@@ -99,15 +94,7 @@ export default function Clients() {
   const handleExportCsv = () => {
     const headers = ["Contact Person", "Company Name", "Email", "Phone", "Address"];
     const rows = filtered.map((c) => [c.contact_person, c.company_name, c.email, c.phone, c.address]);
-    const csv = [headers, ...rows].map((row) => row.map(escapeCsvValue).join(",")).join("\r\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `clients-${new Date().toISOString().split("T")[0]}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    downloadCsv([headers, ...rows], `clients-${today()}.csv`);
   };
 
   return (
@@ -117,7 +104,8 @@ export default function Clients() {
           Export CSV
         </button>
         <button type="button" className="btn-primary" onClick={() => openForm(null)}>
-          + Add client
+          {Icon.plus}
+          Add client
         </button>
       </PageHeader>
 
@@ -143,13 +131,13 @@ export default function Clients() {
             ))}
           </div>
         ) : clients.length === 0 ? (
-          <EmptyState title="No clients yet" message="Add a client so you can invoice them.">
+          <EmptyState title="No clients yet" message="Add a client to start invoicing them">
             <button type="button" className="btn-primary" onClick={() => openForm(null)}>
               Add client
             </button>
           </EmptyState>
         ) : filtered.length === 0 ? (
-          <EmptyState title="No matching clients" message="Try a different search." />
+          <EmptyState title="No matching clients" message="Try a different search" />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">
@@ -199,7 +187,7 @@ export default function Clients() {
               Cancel
             </button>
             <button type="submit" form="client-form" className="btn-primary" disabled={saving}>
-              {saving ? "Saving..." : form?.id ? "Update client" : "Add client"}
+              {saving ? "Saving…" : form?.id ? "Update client" : "Add client"}
             </button>
           </>
         }

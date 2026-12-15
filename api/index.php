@@ -43,6 +43,7 @@ function apiPath(): string
 
 function dispatchApi(): never
 {
+    sendSecurityHeaders();
     startAppSession();
     $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
     if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
@@ -76,6 +77,9 @@ function dispatchApi(): never
             createUser(requestJson());
         }
         requireMethod('GET', 'POST');
+    }
+    if (preg_match('#^/auth/users/(\d+)/reset-password$#', $path, $match)) {
+        resetUserPassword(positiveId($match[1], 'user ID'), requestJson());
     }
 
     if (str_starts_with($path, '/clients')) {

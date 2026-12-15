@@ -23,7 +23,7 @@ export default function Login({ onLogin }) {
   };
 
   return (
-    <AuthShell title="Welcome back" subtitle="Sign in to DP Invoices">
+    <AuthShell title="DP Invoices" subtitle="Sign in to manage your invoices">
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && <Alert>{error}</Alert>}
         <Field label="Username" htmlFor="username">
@@ -49,7 +49,7 @@ export default function Login({ onLogin }) {
           />
         </Field>
         <button type="submit" className="btn-primary w-full" disabled={busy}>
-          {busy ? "Signing in..." : "Sign in"}
+          {busy ? "Signing in…" : "Sign in"}
         </button>
       </form>
     </AuthShell>
